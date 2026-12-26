@@ -1,0 +1,3429 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>方程移項大挑戰 | Equation Transposition Challenge</title>
+  <style>
+    /* ==========================================================================
+       1. 設計系統與自適應基礎變數 (Design Tokens & iOS/iPad Safe Area Setup)
+       ========================================================================== */
+    :root {
+      --bg-gradient: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 48%, #f8fafc 100%);
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #eff6ff;
+      --accent-indigo: #4f46e5;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --success-border: #10b981;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #ef4444;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+      --highlight-move-bg: #fef3c7;
+      --highlight-move-text: #b45309;
+      --border-color: #cbd5e1;
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 10px 24px -6px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 16px 32px -8px rgba(37, 99, 235, 0.22);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      height: auto;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 主容器：針對 Google Sites iframe 嵌入與 iPad 直/橫向螢幕優化，確保一屏完整顯示且絕不裁切底部按鈕 */
+    #app-wrapper {
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-top: calc(8px + var(--safe-top));
+      padding-bottom: calc(12px + var(--safe-bottom));
+      padding-left: calc(14px + var(--safe-left));
+      padding-right: calc(14px + var(--safe-right));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      max-width: 880px;
+      margin: 0 auto;
+    }
+
+    /* ==========================================================================
+       2. 頂部全域控制列 (Top Utility Bar)
+       ========================================================================== */
+    .top-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      min-height: 40px;
+    }
+
+    .left-controls, .utility-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid var(--border-color);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--text-main);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+      min-height: 36px;
+      white-space: nowrap;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--primary);
+      background: #ffffff;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       3. 畫面切換視圖管理 (Views Management)
+       ========================================================================== */
+    .screen {
+      display: none;
+      width: 100%;
+      flex: 1 0 auto;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      animation: fadeIn 0.28s ease;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       4. 首頁設計 (Start Screen)
+       ========================================================================== */
+    .start-card {
+      width: 100%;
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      padding: clamp(14px, 2.4vh, 24px) clamp(16px, 3.5vw, 28px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(10px, 1.6vh, 15px);
+    }
+
+    .hero-header {
+      text-align: center;
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      font-weight: 800;
+      font-size: 0.76rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+      letter-spacing: 0.03em;
+    }
+
+    .game-title {
+      font-size: clamp(1.6rem, 5vw, 2.3rem);
+      font-weight: 900;
+      line-height: 1.16;
+      background: linear-gradient(135deg, #1d4ed8 0%, #4338ca 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+
+    .game-subtitle {
+      font-size: clamp(0.9rem, 2.5vw, 1.08rem);
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* 個人最佳成績徽章列 */
+    .high-scores-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .score-badge-card {
+      background: #f8fafc;
+      border: 1.5px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 2px;
+    }
+
+    .score-badge-card.timed-best {
+      border-color: #93c5fd;
+      background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
+    }
+
+    .score-badge-card.untimed-best {
+      border-color: #6ee7b7;
+      background: linear-gradient(180deg, #ecfdf5 0%, #f8fafc 100%);
+    }
+
+    .badge-label {
+      font-size: clamp(0.73rem, 2vw, 0.83rem);
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+
+    .badge-value {
+      font-size: clamp(1.12rem, 3.2vw, 1.4rem);
+      font-weight: 900;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 雙模式分段切換器 (Segmented Control) */
+    .segmented-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 14px;
+      width: 100%;
+    }
+
+    .segment-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 8px;
+      font-size: clamp(0.85rem, 2.4vw, 0.98rem);
+      font-weight: 800;
+      color: var(--text-muted);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .segment-btn.active {
+      background: #ffffff;
+      color: var(--primary-dark);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+
+    /* 動態任務簡報區 */
+    .briefing-box {
+      background: #f8fafc;
+      border: 1.5px solid var(--border-color);
+      border-left: 5px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: clamp(10px, 1.8vh, 14px) 14px;
+      font-size: clamp(0.83rem, 2.2vw, 0.94rem);
+      line-height: 1.45;
+      color: var(--text-main);
+    }
+
+    .briefing-title {
+      font-weight: 900;
+      color: var(--primary-dark);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .briefing-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 10px;
+    }
+
+    .briefing-item {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .briefing-pill {
+      display: inline-block;
+      background: #e0e7ff;
+      color: #3730a3;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+    }
+
+    /* 主要 CTA 按鈕 */
+    .btn-primary-lg {
+      width: 100%;
+      border: none;
+      border-radius: 15px;
+      padding: clamp(12px, 2vh, 15px) 18px;
+      font-size: clamp(1rem, 2.8vw, 1.18rem);
+      font-weight: 900;
+      color: #ffffff;
+      background: linear-gradient(135deg, #2563eb 0%, #4338ca 100%);
+      box-shadow: var(--shadow-lg);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.14s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary-lg:active {
+      transform: scale(0.97);
+    }
+
+    /* ==========================================================================
+       5. 遊戲進行介面 (Quiz Gameplay Screen)
+       ========================================================================== */
+    #quiz-screen {
+      justify-content: flex-start;
+      gap: clamp(8px, 1.3vh, 12px);
+      padding-top: 2px;
+    }
+
+    /* 狀態儀表板 */
+    .hud-panel {
+      width: 100%;
+      background: var(--card-bg);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      box-shadow: var(--shadow-sm);
+      border: 1.5px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-pill {
+      background: #f1f5f9;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: clamp(0.8rem, 2.2vw, 0.92rem);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-pill.streak-pill {
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      color: #b45309;
+      border: 1px solid #f59e0b;
+      animation: popIn 0.25s ease;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      80% { transform: scale(1.08); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .hud-pill.score-pill {
+      background: #eff6ff;
+      color: var(--primary-dark);
+      border: 1px solid #93c5fd;
+    }
+
+    .hud-pill.timer-pill {
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #6ee7b7;
+      transition: all 0.2s ease;
+    }
+
+    .hud-pill.timer-pill.mid {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #93c5fd;
+    }
+
+    .hud-pill.timer-pill.urgent {
+      background: #fef2f2;
+      color: #dc2626;
+      border-color: #fca5a5;
+      animation: pulseUrgent 0.65s infinite alternate;
+    }
+
+    @keyframes pulseUrgent {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    /* 計時進度條 */
+    .timer-track {
+      width: 100%;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--success);
+      border-radius: 999px;
+      transition: width 0.1s linear, background-color 0.25s ease;
+    }
+
+    .speed-zone-hint {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .speed-badge-active {
+      color: #059669;
+      font-weight: 800;
+    }
+
+    /* 題目展示卡片 */
+    .question-card {
+      position: relative;
+      width: 100%;
+      min-height: clamp(96px, 16vh, 148px);
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      border: 1.5px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 18px;
+      text-align: center;
+    }
+
+    .category-tag {
+      position: absolute;
+      top: 9px;
+      left: 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--accent-indigo);
+      background: #eef2ff;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .weakness-mode-tag {
+      position: absolute;
+      top: 9px;
+      right: 122px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #b45309;
+      background: #fef3c7;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    /* 首頁雙層控制器間距與分階標籤 */
+    .control-group-label {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      margin-bottom: -4px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* 題目卡片右上角：提示第一步按鈕 */
+    .hint-step-btn {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+      color: #b45309;
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, background 0.2s ease;
+      z-index: 2;
+    }
+
+    .hint-step-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hint-step-btn.used {
+      background: #fef3c7;
+      border-color: #d97706;
+    }
+
+    /* 提示第一步啟用時的藍色虛線外框與口訣橫幅 */
+    .hint-active .moved-term {
+      background-color: #eff6ff;
+      color: #1d4ed8;
+      box-shadow: 0 0 0 2px dashed #2563eb;
+      outline: 2px dashed #2563eb;
+      outline-offset: 2px;
+    }
+
+    .hint-banner {
+      margin-top: 6px;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1e40af;
+      font-size: clamp(0.76rem, 2vw, 0.86rem);
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    /* 整體分子型大型括號/長分數線增強 */
+    .equation-display .fraction .num.whole-num {
+      padding: 0 12px 4px 12px;
+    }
+
+    .question-prompt {
+      font-size: clamp(0.88rem, 2.2vw, 1rem);
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      margin-top: 16px;
+    }
+
+    .equation-display {
+      font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+      font-size: clamp(2.05rem, 5.2vw, 2.9rem);
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: 0.03em;
+      line-height: 1.24;
+      transition: all 0.25s ease;
+    }
+
+    /* 移項視覺高亮標記（作答揭曉後高亮移動項） */
+    .moved-term {
+      display: inline-block;
+      padding: 0 5px;
+      border-radius: 6px;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .reveal-transposition .moved-term {
+      background-color: var(--highlight-move-bg);
+      color: var(--highlight-move-text);
+      box-shadow: 0 0 0 1.5px #f59e0b;
+    }
+
+    /* 題目區專用大型直式分數（確保分母高亮框清晰美觀） */
+    .equation-display .fraction {
+      font-size: 0.82em;
+      margin: 0 5px;
+    }
+
+    .equation-display .fraction .num {
+      padding: 0 8px 3px 8px;
+      border-bottom-width: 2.5px;
+    }
+
+    .equation-display .fraction .den {
+      padding: 3px 8px 0 8px;
+    }
+
+    .equation-display .fraction .den.moved-term {
+      margin-top: 2px;
+      padding: 1px 7px;
+    }
+
+    .floating-bonus {
+      position: absolute;
+      top: 42px;
+      right: 14px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 900;
+      padding: 4px 11px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+      pointer-events: none;
+      animation: floatUp 1s ease forwards;
+      z-index: 3;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(8px) scale(0.9); }
+      20% { opacity: 1; transform: translateY(0) scale(1.06); }
+      80% { opacity: 1; transform: translateY(-6px) scale(1); }
+      100% { opacity: 0; transform: translateY(-14px) scale(0.95); }
+    }
+
+    /* 四個單選題選項網格（首 0.9 秒防連點誤觸視覺鎖定狀態） */
+    .options-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: clamp(8px, 1.4vh, 12px);
+      flex-shrink: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .options-grid.anti-mash-lock {
+      opacity: 0.72;
+    }
+
+    .option-btn {
+      position: relative;
+      background: var(--card-bg);
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: clamp(8px, 1.4vh, 13px) 12px;
+      min-height: clamp(66px, 10vh, 84px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: #f8fafc;
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    /* 預選狀態樣式（點擊選項後高亮，按下「確認作答」前可自由改選） */
+    .option-btn.selected:not(.correct):not(.wrong) {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      border-width: 2.5px;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    }
+
+    .option-btn.selected:not(.correct):not(.wrong) .option-letter {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .option-letter {
+      position: absolute;
+      top: 7px;
+      left: 9px;
+      width: 23px;
+      height: 23px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: #475569;
+      font-size: 0.78rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 色盲友善雙重編碼狀態徽章（✓ 正確 / ✕ 誤選） */
+    .status-badge {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      font-size: 0.7rem;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .option-btn.correct .status-badge {
+      display: inline-flex;
+      background: var(--success);
+      color: #ffffff;
+    }
+
+    .option-btn.wrong .status-badge {
+      display: inline-flex;
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .option-content {
+      font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+      font-size: clamp(1.35rem, 3.8vw, 1.75rem);
+      font-weight: 700;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding-top: 6px;
+    }
+
+    /* 答題後狀態樣式 */
+    .option-btn.correct {
+      background: var(--success-bg);
+      border-color: var(--success);
+      border-width: 2.5px;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+    }
+
+    .option-btn.correct .option-letter {
+      background: var(--success);
+      color: #ffffff;
+    }
+
+    .option-btn.wrong {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+      border-width: 2.5px;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+    }
+
+    .option-btn.wrong .option-letter {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    /* 確認作答按鈕（位於四個選項下方） */
+    .confirm-action-row {
+      width: 100%;
+      flex-shrink: 0;
+    }
+
+    .btn-confirm-answer {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: clamp(10px, 1.8vh, 13px) 16px;
+      font-size: clamp(0.95rem, 2.6vw, 1.1rem);
+      font-weight: 900;
+      color: #ffffff;
+      background: linear-gradient(135deg, #2563eb 0%, #4338ca 100%);
+      box-shadow: var(--shadow-md);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s ease, transform 0.12s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-confirm-answer:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
+      background: #64748b;
+    }
+
+    .btn-confirm-answer:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    /* ==========================================================================
+       6. 標準直式分數樣式 (Standard Vertical Fraction CSS - 負號置於分數線前方)
+       ========================================================================== */
+    .fraction-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+    }
+
+    .fraction-sign {
+      display: inline-block;
+      margin-right: 3px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .fraction {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      line-height: 1.05;
+      margin: 0 2px;
+      font-size: 0.86em;
+    }
+
+    .fraction .num {
+      padding: 0 6px 2px 6px;
+      border-bottom: 2px solid currentColor;
+      text-align: center;
+      display: block;
+      min-width: 22px;
+    }
+
+    .fraction .den {
+      padding: 2px 6px 0 6px;
+      text-align: center;
+      display: block;
+      min-width: 22px;
+    }
+
+    /* 底部視覺化診斷提示列（解說在左、明白下一題按鈕同行並排在右，iPad 高對比強化） */
+    .feedback-bar {
+      width: 100%;
+      min-height: 60px;
+      background: var(--card-bg);
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-color);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .feedback-bar.show {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .feedback-bar.is-correct {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: #065f46;
+    }
+
+    .feedback-bar.is-wrong {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: #991b1b;
+    }
+
+    .feedback-body {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .feedback-text {
+      font-size: clamp(0.86rem, 2.2vw, 0.98rem);
+      font-weight: 800;
+      line-height: 1.38;
+    }
+
+    .two-step-box {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid rgba(220, 38, 38, 0.32);
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-size: clamp(0.84rem, 2.1vw, 0.96rem);
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .two-step-math {
+      font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+      font-size: 1.12em;
+      font-weight: 700;
+      color: #1d4ed8;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 兩步推導與作答回顧內的小型直式分數適配（確保 iPad 上清晰銳利） */
+    .two-step-math .fraction,
+    .review-math .fraction {
+      font-size: 0.88em;
+      margin: 0 3px;
+    }
+
+    .two-step-math .fraction .num,
+    .review-math .fraction .num {
+      padding: 0 5px 2px 5px;
+      border-bottom-width: 2px;
+      min-width: 18px;
+    }
+
+    .two-step-math .fraction .den,
+    .review-math .fraction .den {
+      padding: 2px 5px 0 5px;
+      min-width: 18px;
+    }
+
+    .next-btn {
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 11px;
+      padding: 11px 16px;
+      font-size: 0.9rem;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .next-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ==========================================================================
+       7. 結算畫面設計 (Result Screen - 精簡一屏 + 可折疊回顧)
+       ========================================================================== */
+    .result-card {
+      width: 100%;
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      border: 1.5px solid var(--border-color);
+      padding: clamp(12px, 2vh, 22px) clamp(14px, 3.5vw, 24px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(8px, 1.3vh, 13px);
+    }
+
+    .result-header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .result-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .result-title {
+      font-size: clamp(1.3rem, 4vw, 1.75rem);
+      font-weight: 900;
+      color: var(--text-main);
+    }
+
+    .result-mode-pill {
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #e0e7ff;
+      color: #3730a3;
+    }
+
+    .new-record-banner {
+      display: none;
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      color: #92400e;
+      border: 1.5px solid #f59e0b;
+      font-weight: 900;
+      font-size: 0.82rem;
+      padding: 3px 12px;
+      border-radius: 999px;
+    }
+
+    .new-record-banner.show {
+      display: inline-block;
+      animation: pulseUrgent 0.9s infinite alternate;
+    }
+
+    /* 結算五項數據明細列表（緊湊一屏版） */
+    .summary-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 8px;
+      width: 100%;
+    }
+
+    .summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 11px;
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      font-size: clamp(0.8rem, 2.2vw, 0.9rem);
+      font-weight: 700;
+      gap: 4px;
+    }
+
+    .summary-row .row-label {
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .summary-row .row-val {
+      color: var(--text-main);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    /* 第五項：最終總得分橫跨兩欄醒目顯示 */
+    .summary-row.final-total {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%);
+      border: 2px solid var(--primary);
+      padding: 9px 14px;
+    }
+
+    .summary-row.final-total .row-label {
+      color: var(--primary-dark);
+      font-size: clamp(0.95rem, 2.6vw, 1.1rem);
+      font-weight: 900;
+    }
+
+    .summary-row.final-total .row-val {
+      color: var(--primary-dark);
+      font-size: clamp(1.35rem, 4vw, 1.75rem);
+      font-weight: 900;
+    }
+
+    /* 七大移項能力掌握度卡片 */
+    .mastery-section {
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    .mastery-heading {
+      font-size: 0.8rem;
+      font-weight: 900;
+      color: #334155;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mastery-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px 8px;
+    }
+
+    .mastery-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      gap: 4px;
+    }
+
+    .mastery-item.needs-work {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .mastery-item.all-good {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+
+    .mastery-score {
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    /* 可折疊 10 題完整作答紀錄面板 */
+    .review-toggle-btn {
+      width: 100%;
+      background: #f1f5f9;
+      border: 1.5px solid var(--border-color);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #334155;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .review-list {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 215px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .review-list.open {
+      display: flex;
+    }
+
+    .review-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+    }
+
+    .review-item.rev-ok {
+      border-left: 4px solid var(--success);
+    }
+
+    .review-item.rev-bad {
+      border-left: 4px solid var(--danger);
+      background: #fef2f2;
+    }
+
+    .review-math {
+      font-family: "Times New Roman", Georgia, serif;
+      font-size: 0.94rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    /* 結算底部按鈕列 */
+    .result-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .result-actions > button {
+      flex: 1 1 30%;
+      min-width: 120px;
+      padding: 10px 10px;
+      font-size: clamp(0.84rem, 2.3vw, 0.95rem);
+      border-radius: 13px;
+    }
+
+    .btn-weakness-lg {
+      border: none;
+      background: linear-gradient(135deg, #d97706 0%, #ea580c 100%);
+      color: #ffffff;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 8px 18px -4px rgba(234, 88, 12, 0.3);
+    }
+
+    .btn-secondary-lg {
+      border: 2px solid var(--border-color);
+      background: #ffffff;
+      color: var(--text-main);
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    /* ==========================================================================
+       8. 自訂輕量確認對話框 (Custom Modal - 絕不使用原生 confirm/alert)
+       ========================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 20px;
+      max-width: 360px;
+      width: 100%;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+    }
+
+    .modal-title {
+      font-size: 1.1rem;
+      font-weight: 900;
+      margin-bottom: 8px;
+      color: var(--text-main);
+    }
+
+    .modal-desc {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .modal-btn-cancel {
+      padding: 10px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-color);
+      background: #f8fafc;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .modal-btn-confirm {
+      padding: 10px;
+      border-radius: 11px;
+      border: none;
+      background: var(--danger);
+      color: #ffffff;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       9. iPad / Google Sites 矮視口與橫向模式自適應微調
+       ========================================================================== */
+    @media (max-height: 660px) {
+      #app-wrapper {
+        padding-top: 6px;
+        padding-bottom: 8px;
+        gap: 6px;
+      }
+      .question-card {
+        min-height: 82px;
+        padding: 8px 14px;
+      }
+      .question-prompt {
+        margin-top: 10px;
+        margin-bottom: 2px;
+      }
+      .equation-display {
+        font-size: clamp(1.75rem, 4.5vw, 2.35rem);
+      }
+      .option-btn {
+        min-height: 56px;
+        padding: 6px 10px;
+      }
+      .btn-confirm-answer {
+        padding: 8px 14px;
+      }
+      .feedback-bar {
+        min-height: 50px;
+        padding: 7px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-wrapper">
+    <!-- 頂部全域控制列：左上返回首頁（遊戲中顯示）、右上靜音與雙語切換 -->
+    <header class="top-bar">
+      <div class="left-controls">
+        <button id="btn-home-nav" class="icon-btn hidden" type="button">
+          <span>🏠</span>
+          <span data-i18n="backHome">返回首頁</span>
+        </button>
+      </div>
+      <div class="utility-controls">
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-text" data-i18n="soundOn">音效開</span>
+        </button>
+        <button id="btn-lang" class="icon-btn" type="button" aria-label="Switch Language">
+          <span>🌐</span>
+          <span id="lang-text">English</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================================================
+         畫面一：首頁設計 (Start Screen)
+         ======================================================================== -->
+    <main id="start-screen" class="screen active">
+      <section class="start-card">
+        <div class="hero-header">
+          <div class="hero-badge" data-i18n="heroBadge">一元一次方程 • 兩步移項結構鷹架</div>
+          <h1 class="game-title" data-i18n="gameTitle">方程移項大挑戰</h1>
+          <p class="game-subtitle" data-i18n="gameSubtitle">先拆外層包裝、再解內層核心</p>
+        </div>
+
+        <!-- 個人最佳成績徽章列 -->
+        <div class="high-scores-row">
+          <div class="score-badge-card timed-best">
+            <span class="badge-label" data-i18n="bestTimedLabel">⏱️ 限時挑戰最高分</span>
+            <span id="best-timed-val" class="badge-value">0 分</span>
+          </div>
+          <div class="score-badge-card untimed-best">
+            <span class="badge-label" data-i18n="bestUntimedLabel">🧘 不限時練習最高分</span>
+            <span id="best-untimed-val" class="badge-value">0 分</span>
+          </div>
+        </div>
+
+        <!-- 學習階段分段切換器 -->
+        <div class="control-group-label" data-i18n="stageSelectLabel">📚 學習階段（鷹架式進階）：</div>
+        <div class="segmented-control" role="tablist">
+          <button id="stage-step1-btn" class="segment-btn" type="button" role="tab" aria-selected="false" data-i18n="stageStep1">
+            🌱 階段一：抓準移項順序
+          </button>
+          <button id="stage-solve-btn" class="segment-btn active" type="button" role="tab" aria-selected="true" data-i18n="stageSolve">
+            🌳 階段二：完整兩步求解
+          </button>
+        </div>
+
+        <!-- 計時模式分段切換器 -->
+        <div class="control-group-label" data-i18n="modeSelectLabel">⏱️ 計時模式：</div>
+        <div class="segmented-control" role="tablist">
+          <button id="mode-timed-btn" class="segment-btn active" type="button" role="tab" aria-selected="true" data-i18n="modeTimed">
+            ⏱️ 限時挑戰版
+          </button>
+          <button id="mode-untimed-btn" class="segment-btn" type="button" role="tab" aria-selected="false" data-i18n="modeUntimed">
+            🧘 不限時練習版
+          </button>
+        </div>
+
+        <!-- 動態任務簡報區 -->
+        <div class="briefing-box">
+          <div class="briefing-title">
+            <span>📋</span>
+            <span id="briefing-heading">任務簡報：限時挑戰模式（共 10 題）</span>
+          </div>
+          <div id="briefing-content" class="briefing-grid"></div>
+        </div>
+
+        <!-- 進入遊戲按鈕 -->
+        <button id="btn-start-game" class="btn-primary-lg" type="button">
+          <span>🚀</span>
+          <span data-i18n="startGame">進入遊戲</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- ========================================================================
+         畫面二：遊戲進行介面 (Quiz Screen)
+         ======================================================================== -->
+    <main id="quiz-screen" class="screen">
+      <!-- 頂部狀態儀表板 -->
+      <div class="hud-panel">
+        <div class="hud-top">
+          <div class="hud-group-left">
+            <div class="hud-pill">
+              <span id="hud-progress">第 1 / 10 題</span>
+            </div>
+            <div id="hud-streak-pill" class="hud-pill streak-pill hidden">
+              <span id="hud-streak-text">🔥 連勝 ×3</span>
+            </div>
+          </div>
+          <div id="hud-timer-pill" class="hud-pill timer-pill">
+            <span id="hud-timer-icon">⏱️</span>
+            <span id="hud-timer-text">30.0s</span>
+          </div>
+          <div class="hud-pill score-pill">
+            <span>🏆</span>
+            <span id="hud-score">100</span>
+          </div>
+        </div>
+        <div id="timer-track" class="timer-track">
+          <div id="timer-fill" class="timer-fill"></div>
+        </div>
+        <div class="speed-zone-hint">
+          <span id="speed-zone-label" class="speed-badge-active" data-i18n="speedActive">⚡ 10秒內答對 +20 分速度加成！</span>
+          <span id="hud-mode-tag">限時挑戰</span>
+        </div>
+      </div>
+
+      <!-- 題目展示卡片 -->
+      <div id="question-card" class="question-card">
+        <span id="question-category" class="category-tag">類別一：正係數乘法方程</span>
+        <span id="weakness-mode-badge" class="weakness-mode-tag hidden" data-i18n="weaknessTag">🎯 弱點強化</span>
+        <button id="btn-hint-step" class="hint-step-btn" type="button">
+          <span>💡</span>
+          <span data-i18n="hintStepBtn">提示第一步</span>
+        </button>
+        <div id="question-prompt" class="question-prompt" data-i18n="questionPromptSolve">請移項並計算出未知數的值：</div>
+        <div id="equation-display" class="equation-display">7y + 8 = −6</div>
+        <div id="hint-banner" class="hint-banner hidden"></div>
+      </div>
+
+      <!-- 四選一作答區（首 0.9 秒鎖定防盲猜誤觸） -->
+      <div id="options-grid" class="options-grid"></div>
+
+      <!-- 確認作答鍵 -->
+      <div id="confirm-action-row" class="confirm-action-row">
+        <button id="btn-confirm-answer" class="btn-confirm-answer" type="button" disabled>
+          <span>✅</span>
+          <span data-i18n="confirmAnswerBtn">確認作答</span>
+        </button>
+      </div>
+
+      <!-- 即時視覺化診斷提示列（答錯時顯示完整三步推導） -->
+      <div id="feedback-bar" class="feedback-bar">
+        <div class="feedback-body">
+          <div id="feedback-text" class="feedback-text"></div>
+          <div id="two-step-box" class="two-step-box hidden"></div>
+        </div>
+        <button id="btn-next-question" class="next-btn" type="button" data-i18n="ackNextBtn">明白，下一題 ➡️</button>
+      </div>
+    </main>
+
+    <!-- ========================================================================
+         畫面三：結算畫面設計 (Result Screen)
+         ======================================================================== -->
+    <main id="result-screen" class="screen">
+      <section class="result-card">
+        <div class="result-header">
+          <div class="result-title-row">
+            <h2 class="result-title" data-i18n="resultTitle">🎉 挑戰結算報告</h2>
+            <span id="res-mode-badge" class="result-mode-pill">⏱️ 限時挑戰版</span>
+          </div>
+          <div id="new-record-banner" class="new-record-banner" data-i18n="newRecord">🏆 恭喜打破個人最高分紀錄！</div>
+        </div>
+
+        <!-- 嚴格依序顯示 5 項結算數據（一屏緊湊佈局方便截圖） -->
+        <div class="summary-list">
+          <!-- 1. 基礎底分 -->
+          <div class="summary-row">
+            <span class="row-label"><span>🎯</span><span data-i18n="resBaseLabel">1. 基礎底分</span></span>
+            <span id="res-base-val" class="row-val">100 分</span>
+          </div>
+          <!-- 2. 答對總加分 -->
+          <div class="summary-row">
+            <span class="row-label"><span>✅</span><span data-i18n="resCorrectLabel">2. 答對總加分</span></span>
+            <span id="res-correct-val" class="row-val">+0 分</span>
+          </div>
+          <!-- 3. 速度加成總分 -->
+          <div class="summary-row">
+            <span class="row-label"><span>⚡</span><span data-i18n="resSpeedLabel">3. 速度加成總分</span></span>
+            <span id="res-speed-val" class="row-val">+0 分</span>
+          </div>
+          <!-- 4. 總作答時間 -->
+          <div class="summary-row">
+            <span class="row-label"><span>⏱️</span><span data-i18n="resTimeLabel">4. 總作答時間</span></span>
+            <span id="res-time-val" class="row-val">00:00</span>
+          </div>
+          <!-- 5. 最終總得分 -->
+          <div class="summary-row final-total">
+            <span class="row-label"><span>👑</span><span data-i18n="resTotalLabel">5. 最終總得分</span></span>
+            <span id="res-total-val" class="row-val">100 分</span>
+          </div>
+        </div>
+
+        <!-- 七大移項能力掌握度診斷 -->
+        <div class="mastery-section">
+          <div class="mastery-heading">
+            <span data-i18n="masteryTitle">📊 七大兩步方程結構掌握度</span>
+            <span id="mastery-summary-hint" style="color: var(--text-muted); font-weight: 700;"></span>
+          </div>
+          <div id="mastery-grid" class="mastery-grid"></div>
+        </div>
+
+        <!-- 可折疊的本局 10 題完整作答紀錄 -->
+        <button id="btn-toggle-review" class="review-toggle-btn" type="button">
+          <span data-i18n="toggleReview">📋 檢視本局 10 題作答紀錄</span>
+          <span id="review-arrow">▼</span>
+        </button>
+        <div id="review-list" class="review-list"></div>
+
+        <!-- 底部操作按鈕 -->
+        <div class="result-actions">
+          <button id="btn-play-again" class="btn-primary-lg" type="button">
+            <span>🔄</span>
+            <span data-i18n="playAgain">再挑戰一次</span>
+          </button>
+          <button id="btn-practice-weakness" class="btn-weakness-lg hidden" type="button">
+            <span>🎯</span>
+            <span data-i18n="practiceWeakness">針對弱點強化訓練</span>
+          </button>
+          <button id="btn-back-home" class="btn-secondary-lg" type="button">
+            <span>🏠</span>
+            <span data-i18n="backHome">返回首頁</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 自訂退出確認對話框（限時模式中途返回時使用） -->
+  <div id="quit-modal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-title" data-i18n="quitModalTitle">確定要放棄本局進度嗎？</div>
+      <div class="modal-desc" data-i18n="quitModalDesc">目前正在進行限時挑戰，返回首頁將不會保存本局成績。</div>
+      <div class="modal-actions">
+        <button id="btn-modal-cancel" class="modal-btn-cancel" type="button" data-i18n="cancelBtn">繼續挑戰</button>
+        <button id="btn-modal-confirm" class="modal-btn-confirm" type="button" data-i18n="confirmQuitBtn">返回首頁</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 方程移項大挑戰（專業教學鷹架完整版） - 完整教學遊戲核心引擎
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 0. 網頁合成音效引擎 (Web Audio API - 無需外部音檔，支援安全容錯)
+    // ----------------------------------------------------------------------------
+    const SoundEngine = (() => {
+      let ctx = null;
+
+      function getContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            ctx = new AudioCtx();
+          }
+        }
+        return ctx;
+      }
+
+      function playTone(freq, duration, type = "sine", startTimeOffset = 0, volume = 0.14) {
+        try {
+          const audioCtx = getContext();
+          if (!audioCtx) return;
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          const now = audioCtx.currentTime + startTimeOffset;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {
+          // 忽略在無音訊裝置或受限環境下的例外
+        }
+      }
+
+      return {
+        unlock() {
+          try {
+            const audioCtx = getContext();
+            if (audioCtx && audioCtx.state === "suspended") {
+              audioCtx.resume();
+            }
+          } catch (e) {}
+        },
+        click(isMuted) {
+          if (isMuted) return;
+          playTone(540, 0.06, "triangle", 0, 0.09);
+        },
+        correct(isMuted, withSpeedBonus = false) {
+          if (isMuted) return;
+          playTone(523.25, 0.12, "sine", 0, 0.14);      // C5
+          playTone(659.25, 0.14, "sine", 0.08, 0.14);   // E5
+          if (withSpeedBonus) {
+            playTone(783.99, 0.14, "sine", 0.16, 0.14); // G5
+            playTone(1046.5, 0.24, "sine", 0.24, 0.16); // C6
+          } else {
+            playTone(783.99, 0.22, "sine", 0.16, 0.14); // G5
+          }
+        },
+        wrong(isMuted) {
+          if (isMuted) return;
+          playTone(240, 0.18, "sawtooth", 0, 0.1);
+          playTone(190, 0.28, "sawtooth", 0.14, 0.1);
+        },
+        finish(isMuted) {
+          if (isMuted) return;
+          playTone(523.25, 0.13, "triangle", 0, 0.14);
+          playTone(659.25, 0.13, "triangle", 0.11, 0.14);
+          playTone(783.99, 0.13, "triangle", 0.22, 0.14);
+          playTone(1046.5, 0.35, "triangle", 0.33, 0.16);
+        }
+      };
+    })();
+
+    // ----------------------------------------------------------------------------
+    // 1. 雙語字典庫 (I18N Dictionary: 繁體中文 / English)
+    // ----------------------------------------------------------------------------
+    const I18N = {
+      zh: {
+        heroBadge: "一元一次方程 • 兩步移項結構鷹架",
+        gameTitle: "方程移項大挑戰",
+        gameSubtitle: "先拆外層包裝、再解內層核心",
+        soundOn: "音效開",
+        soundOff: "已靜音",
+        langBtnLabel: "English",
+        backHome: "返回首頁",
+        bestTimedLabel: "⏱️ 限時挑戰最高分",
+        bestUntimedLabel: "🧘 不限時練習最高分",
+        scoreUnit: "分",
+        stageSelectLabel: "📚 學習階段（鷹架式進階）：",
+        stageStep1: "🌱 階段一：抓準移項順序",
+        stageSolve: "🌳 階段二：完整兩步求解",
+        modeSelectLabel: "⏱️ 計時模式：",
+        modeTimed: "⏱️ 限時挑戰版",
+        modeUntimed: "🧘 不限時練習版",
+        modeTimedShort: "限時挑戰",
+        modeUntimedShort: "不限時練習",
+        briefingTimedTitle: "任務簡報：限時挑戰模式（共 10 題）",
+        briefingUntimedTitle: "任務簡報：不限時練習模式（共 10 題）",
+        briefingTimedItems: [
+          { label: "基礎底分", val: "100 分" },
+          { label: "答對每題", val: "+50 分" },
+          { label: "10秒內答對", val: "+20 分速度加成" },
+          { label: "每題限時", val: "30 秒倒數" }
+        ],
+        briefingUntimedItems: [
+          { label: "基礎底分", val: "100 分" },
+          { label: "答對每題", val: "+50 分" },
+          { label: "作答時間", val: "不限時自由思考" },
+          { label: "速度加成", val: "本模式不計算" }
+        ],
+        startGame: "進入遊戲",
+        progressText: (curr, total) => `第 ${curr} / ${total} 題`,
+        streakText: (n) => `🔥 連勝 ×${n}`,
+        speedActive: "⚡ 10秒內答對 +20 分速度加成！",
+        speedExpired: "⏱️ 已超過 10 秒（無速度加成，答對仍得 +50 分）",
+        untimedHint: "🧘 不限時練習模式：卡關可點右上角「💡 提示第一步」",
+        weaknessTag: "🎯 弱點強化",
+        hintStepBtn: "提示第一步",
+        hintOuterConst: "🎁 拆禮物口訣：先拆外層！藍框的常數項距離未知數較遠，第一步要先移走它！",
+        hintOuterDen: "🎁 拆禮物口訣：整體分子被分母包住了！藍框的分母在最外層，第一步要先乘過去拆開分母！",
+        questionPromptStep1: "請選出「第一步移項」後的正確算式：",
+        questionPromptSolve: "請移項並計算出未知數的值：",
+        confirmAnswerBtn: "確認作答",
+        correctBadge: "✓ 正確",
+        wrongBadge: "✕ 誤選",
+        correctPrefix: "✅ 答對了！",
+        wrongPrefix: "❌ 觀念診斷：",
+        timeoutMsg: "⏰ 作答時間到！",
+        speedPopup: "⚡ 閃電反應 +20",
+        step1Label: "第一步（拆外層）：",
+        step2Label: "第二步（解內層）：",
+        step3Label: "第三步（計算結果）：",
+        ackNextBtn: "明白，下一題 ➡️",
+        ackFinishBtn: "明白，查看結算 🏆",
+        resultTitle: "🎉 挑戰結算報告",
+        newRecord: "🏆 恭喜打破個人最高分紀錄！",
+        resBaseLabel: "1. 基礎底分",
+        resCorrectLabel: "2. 答對總加分",
+        resSpeedLabel: "3. 速度加成總分",
+        resTimeLabel: "4. 總作答時間",
+        resTotalLabel: "5. 最終總得分",
+        correctSummary: (count, pts) => `答對 ${count} 題（+${pts} 分）`,
+        speedSummaryTimed: (count, pts) => `${count} 題觸發（+${pts} 分）`,
+        speedSummaryUntimed: "0 分（不限時模式）",
+        masteryTitle: "📊 七大兩步方程結構掌握度",
+        masteryAllPerfect: "🌟 全數精通！",
+        masteryNeedWork: "⚠️ 標黃項目建議加強",
+        toggleReview: "📋 檢視本局 10 題作答紀錄",
+        yourAnsLabel: "你的選擇：",
+        timeoutAnsLabel: "超時未作答",
+        playAgain: "再挑戰一次",
+        practiceWeakness: "針對弱點強化訓練",
+        quitModalTitle: "確定要放棄本局進度嗎？",
+        quitModalDesc: "目前正在進行限時挑戰，返回首頁將不會保存本局成績。",
+        cancelBtn: "繼續挑戰",
+        confirmQuitBtn: "返回首頁",
+        categories: {
+          1: "類別一：正係數乘法方程",
+          2: "類別二：負係數乘法方程",
+          3: "類別三：正係數除法方程",
+          4: "類別四：負係數除法方程",
+          5: "類別五：常數在前兩步方程",
+          6: "類別六：等號在左兩步方程",
+          7: "類別七：整體分子型（高階防混淆）"
+        },
+        categoriesShort: {
+          1: "1. 正係數乘法",
+          2: "2. 負係數乘法",
+          3: "3. 正係數除法",
+          4: "4. 負係數除法",
+          5: "5. 常數在前型",
+          6: "6. 等號在左型",
+          7: "7. 整體分子型"
+        },
+        misconceptionTips: {
+          orderWrong: "移項順序搞反了！就像拆禮物要先拆外層包裝，這題必須先移走外層的常數項，最後才處理與未知數黏在一起的係數！",
+          wholeNumTrap: "結構看仔細！整個分子被大分母包在最外層，所以這題必須「先乘以分母」拆掉外層，才能移走分子裡的常數項！",
+          constSignForgot: "第一步把常數項移過等號時，忘記把「+」變「−」或把「−」變「+」了！",
+          coeffSignLost: "把負係數或負分母移過等號作乘除時，數字原本的「負號」必須跟著一起搬家，不能去掉！",
+          mulDivReversed: "乘除移項方向搞反了：乘法係數移過去要放分母（除），除法分母移過去要變成乘法（乘）！",
+          subOrderWrong: "只移走外層常數項時，未知數項前面的負號「−」要留在原位（例如 5 − 3y = 11 ➔ −3y = 11 − 5），不能把負號弄丟喔！",
+          general: {
+            1: "拆禮物法則：先移走外層常數項化簡，再把正係數移到分母相除。",
+            2: "拆禮物法則：先移走外層常數項，再把負係數連同負號一起移到分母相除。",
+            3: "拆禮物法則：先移走外層常數項，再把除數或分母移過等號變成乘法。",
+            4: "拆禮物法則：先移走外層常數項，再把負除數或負分母移過去乘以該負數。",
+            5: "拆禮物法則：第一步只移走外層常數項，未知數項及它前面的正負號一律留在原位！",
+            6: "拆禮物法則：等號在左時規則完全相同，第一步只把外層常數項移到左邊，右邊未知數項留在原位！",
+            7: "整體分子型（如 (x+2)/3 = 4）：分母 3 把整個分子包住了，必須先乘以 3 拆開分母，再加減移項！"
+          }
+        }
+      },
+      en: {
+        heroBadge: "Linear Equations • Two-Step Scaffolding",
+        gameTitle: "Equation Transposition Challenge",
+        gameSubtitle: "Unwrap Outer Layer First, Then Solve Inner Core",
+        soundOn: "Sound On",
+        soundOff: "Muted",
+        langBtnLabel: "中文",
+        backHome: "Home",
+        bestTimedLabel: "⏱️ Timed Best Score",
+        bestUntimedLabel: "🧘 Untimed Best Score",
+        scoreUnit: "pts",
+        stageSelectLabel: "📚 Learning Stage (Scaffolding):",
+        stageStep1: "🌱 Stage 1: First-Step Order",
+        stageSolve: "🌳 Stage 2: Full Two-Step Solve",
+        modeSelectLabel: "⏱️ Timer Mode:",
+        modeTimed: "⏱️ Timed Challenge",
+        modeUntimed: "🧘 Untimed Practice",
+        modeTimedShort: "Timed Mode",
+        modeUntimedShort: "Untimed Mode",
+        briefingTimedTitle: "Mission Briefing: Timed Mode (10 Questions)",
+        briefingUntimedTitle: "Mission Briefing: Untimed Mode (10 Questions)",
+        briefingTimedItems: [
+          { label: "Base Score", val: "100 pts" },
+          { label: "Correct Answer", val: "+50 pts each" },
+          { label: "Under 10s", val: "+20 Speed Bonus" },
+          { label: "Time Limit", val: "30s per question" }
+        ],
+        briefingUntimedItems: [
+          { label: "Base Score", val: "100 pts" },
+          { label: "Correct Answer", val: "+50 pts each" },
+          { label: "Time Limit", val: "No time limit" },
+          { label: "Speed Bonus", val: "Disabled in this mode" }
+        ],
+        startGame: "Start Game",
+        progressText: (curr, total) => `Question ${curr} / ${total}`,
+        streakText: (n) => `🔥 Streak ×${n}`,
+        speedActive: "⚡ Answer within 10s for +20 Speed Bonus!",
+        speedExpired: "⏱️ Over 10s (No speed bonus, +50 pts still available)",
+        untimedHint: "🧘 Untimed Mode: Tap '💡 First Step Hint' if stuck",
+        weaknessTag: "🎯 Weakness Drill",
+        hintStepBtn: "First Step Hint",
+        hintOuterConst: "🎁 Unwrap Rule: Move the outer constant term (blue box) away first before touching the coefficient!",
+        hintOuterDen: "🎁 Unwrap Rule: The denominator wraps the whole numerator! Multiply by the outer denominator (blue box) first!",
+        questionPromptStep1: "Select the correct equation after the FIRST transposition step:",
+        questionPromptSolve: "Transpose and solve for the unknown:",
+        confirmAnswerBtn: "Confirm Answer",
+        correctBadge: "✓ Correct",
+        wrongBadge: "✕ Wrong",
+        correctPrefix: "✅ Correct!",
+        wrongPrefix: "❌ Diagnosis: ",
+        timeoutMsg: "⏰ Time's up! ",
+        speedPopup: "⚡ Fast +20",
+        step1Label: "Step 1 (Outer):",
+        step2Label: "Step 2 (Inner):",
+        step3Label: "Step 3 (Result):",
+        ackNextBtn: "Got it, Next ➡️",
+        ackFinishBtn: "Got it, Results 🏆",
+        resultTitle: "🎉 Challenge Results",
+        newRecord: "🏆 New Personal High Score!",
+        resBaseLabel: "1. Base Score",
+        resCorrectLabel: "2. Correct Points",
+        resSpeedLabel: "3. Speed Bonus Total",
+        resTimeLabel: "4. Total Time",
+        resTotalLabel: "5. Final Total Score",
+        correctSummary: (count, pts) => `${count} correct (+${pts} pts)`,
+        speedSummaryTimed: (count, pts) => `${count} fast (+${pts} pts)`,
+        speedSummaryUntimed: "0 pts (Untimed mode)",
+        masteryTitle: "📊 7 Two-Step Structures Mastery",
+        masteryAllPerfect: "🌟 All Mastered!",
+        masteryNeedWork: "⚠️ Highlighted skills need practice",
+        toggleReview: "📋 Review All 10 Questions",
+        yourAnsLabel: "Yours:",
+        timeoutAnsLabel: "Timed Out",
+        playAgain: "Play Again",
+        practiceWeakness: "Practice Weak Skills",
+        quitModalTitle: "Quit current challenge?",
+        quitModalDesc: "Your timed challenge progress will not be saved if you return home now.",
+        cancelBtn: "Keep Playing",
+        confirmQuitBtn: "Return Home",
+        categories: {
+          1: "Type 1: Positive Coefficient Multiplication",
+          2: "Type 2: Negative Coefficient Multiplication",
+          3: "Type 3: Positive Coefficient Division",
+          4: "Type 4: Negative Coefficient Division",
+          5: "Type 5: Constant-First Two-Step",
+          6: "Type 6: Right-Hand Side Unknown Two-Step",
+          7: "Type 7: Whole-Numerator Fraction (Contrast)"
+        },
+        categoriesShort: {
+          1: "1. Pos Mul",
+          2: "2. Neg Mul",
+          3: "3. Pos Div",
+          4: "4. Neg Div",
+          5: "5. Const First",
+          6: "6. RHS Unknown",
+          7: "7. Whole Num"
+        },
+        misconceptionTips: {
+          orderWrong: "Wrong transposition order! Unwrap the outer constant term first before dividing/multiplying by the coefficient!",
+          wholeNumTrap: "Look closely at the fraction bar! The denominator wraps the whole numerator, so multiply by the denominator FIRST!",
+          constSignForgot: "When transposing the constant term across '=', remember to flip '+' to '−' or '−' to '+'!",
+          coeffSignLost: "When transposing a negative coefficient for × or ÷, keep its negative sign with the number!",
+          mulDivReversed: "Multiplication transposes to division (denominator), and division transposes to multiplication!",
+          subOrderWrong: "When transposing only the outer constant, keep the '−' sign in front of the unknown term (e.g., 5 − 3y = 11 ➔ −3y = 11 − 5)!",
+          general: {
+            1: "Unwrap rule: Transpose the outer constant term first, then divide by the positive coefficient.",
+            2: "Unwrap rule: Transpose the outer constant term first, then divide by the negative coefficient.",
+            3: "Unwrap rule: Transpose the outer constant term first, then multiply by the positive divisor.",
+            4: "Unwrap rule: Transpose the outer constant term first, then multiply by the negative divisor.",
+            5: "Unwrap rule: Transpose only the outer constant first, keeping the unknown term and its sign in place!",
+            6: "Unwrap rule: With unknown on the right, transpose only the outer constant to the left first, keeping the unknown term in place!",
+            7: "Whole-numerator fraction (x+2)/3 = 4: Multiply by the outer denominator 3 first, then transpose the constant!"
+          }
+        }
+      }
+    };
+
+    // ----------------------------------------------------------------------------
+    // 2. 七大兩步方程出題與「最終計算解選項＋三步推導＋教科書標準直式分數」生成器
+    // ----------------------------------------------------------------------------
+    const UNKNOWN_VARS = ["x", "y", "a", "b", "k", "m", "n"];
+
+    function pickUnknownVar() {
+      return UNKNOWN_VARS[Math.floor(Math.random() * UNKNOWN_VARS.length)];
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function gcd(a, b) {
+      a = Math.abs(a);
+      b = Math.abs(b);
+      while (b !== 0) {
+        const t = b;
+        b = a % b;
+        a = t;
+      }
+      return a || 1;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function fmtNum(n) {
+      return n < 0 ? `−${Math.abs(n)}` : `${n}`;
+    }
+
+    function fmtParen(n) {
+      return n < 0 ? `(−${Math.abs(n)})` : `${n}`;
+    }
+
+    /**
+     * 解析中「乘法係數移項」專用未化簡直式分數（分母保留原本的正/負係數）
+     */
+    function formatRawStepFraction(varName, num, den) {
+      return `<span>${varName} = </span><span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(num)}</span><span class="den">${fmtNum(den)}</span></span></span>`;
+    }
+
+    /**
+     * 選項中「已約分並化簡」的標準有理數格式（負號置於分數線前方，整數直接輸出）
+     */
+    function formatOptionValue(varName, num, den) {
+      if (den < 0) {
+        num = -num;
+        den = -den;
+      }
+      if (num === 0) {
+        return { key: `${varName}=0`, html: `${varName} = 0` };
+      }
+      const g = gcd(num, den);
+      const sNum = num / g;
+      const sDen = den / g;
+      if (sDen === 1) {
+        return { key: `${varName}=${sNum}`, html: `${varName} = ${fmtNum(sNum)}` };
+      }
+      const signHTML = sNum < 0 ? `<span class="fraction-sign">−</span>` : "";
+      const absNum = Math.abs(sNum);
+      return {
+        key: `${varName}=${sNum}/${sDen}`,
+        html: `<span>${varName} = </span><span class="fraction-wrap">${signHTML}<span class="fraction"><span class="num">${absNum}</span><span class="den">${sDen}</span></span></span>`
+      };
+    }
+
+    /**
+     * 題目區專用上下直式分數（類別三、四、六獨立分數項）：
+     */
+    function formatQuestionVarFrac(varName, den) {
+      return `<span class="fraction-wrap"><span class="fraction"><span class="num">${varName}</span><span class="den">${fmtNum(den)}</span></span></span>`;
+    }
+
+    /**
+     * 題目區專用整體分子直式分數（類別七：如 (x + 2) / 3 = 4，分母在最外層，揭曉時框住分母）
+     */
+    function formatWholeNumeratorFrac(numExprHTML, den) {
+      return `<span class="fraction-wrap"><span class="fraction"><span class="num whole-num">${numExprHTML}</span><span class="den moved-term">${fmtNum(den)}</span></span></span>`;
+    }
+
+    function buildQuestionByCategory(category, stage = "solve") {
+      const v = pickUnknownVar();
+      let equationHTML = "";
+      let equationPlain = "";
+      let step1PureHTML = "";   // 階段一（抓準移項順序）的正確選項算式（不含最終計算結果）
+      let step1HTML = "";       // 完整推導第一步
+      let step2HTML = "";       // 完整推導第二步
+      let step3HTML = "";       // 完整推導第三步
+      let hintType = "outerConst";
+      let solVal = 0;
+      let rawSolveDistractors = [];
+      let rawStep1Distractors = [];
+
+      if (category === 1) {
+        // 類別一：正係數乘法方程（如 7y + 8 = -6 或 3x - 5 = 10）
+        const a = randInt(2, 9);
+        let xVal = randInt(-7, 8);
+        if (xVal === 0) xVal = -2;
+        const c = randInt(1, 12);
+        const isPlus = Math.random() < 0.5;
+        const b = isPlus ? a * xVal + c : a * xVal - c;
+        const rhsAfterConst = isPlus ? b - c : b + c;
+        solVal = xVal;
+
+        if (isPlus) {
+          equationHTML = `${a}${v} <span class="moved-term">+ ${c}</span> = ${fmtNum(b)}`;
+          equationPlain = `${a}${v} + ${c} = ${fmtNum(b)}`;
+          step1PureHTML = `${a}${v} = ${fmtNum(b)} − ${c}`;
+          step1HTML = `${a}${v} = ${fmtNum(b)} − ${c} = ${fmtNum(rhsAfterConst)}`;
+        } else {
+          equationHTML = `${a}${v} <span class="moved-term">− ${c}</span> = ${fmtNum(b)}`;
+          equationPlain = `${a}${v} − ${c} = ${fmtNum(b)}`;
+          step1PureHTML = `${a}${v} = ${fmtNum(b)} + ${c}`;
+          step1HTML = `${a}${v} = ${fmtNum(b)} + ${c} = ${fmtNum(rhsAfterConst)}`;
+        }
+        step2HTML = formatRawStepFraction(v, rhsAfterConst, a);
+        step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+        // 階段一（移項順序）干擾項：順序錯誤（先除係數 a）、常數移項忘記變號
+        rawStep1Distractors = [
+          {
+            key: `s1:order`,
+            html: `${v} + ${c} = <span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(b)}</span><span class="den">${a}</span></span></span>`,
+            misconception: "orderWrong"
+          },
+          {
+            key: `s1:sign`,
+            html: isPlus ? `${a}${v} = ${fmtNum(b)} + ${c}` : `${a}${v} = ${fmtNum(b)} − ${c}`,
+            misconception: "constSignForgot"
+          },
+          {
+            key: `s1:subrev`,
+            html: `${a}${v} = ${c} − ${fmtParen(b)}`,
+            misconception: "constSignForgot"
+          }
+        ];
+
+        // 階段二（完整求解）干擾項：包含「移項順序錯誤（先除 a 再加減 c）」
+        const wrongConstRhs = isPlus ? b + c : b - c;
+        const orderWrongNum = isPlus ? b - a * c : b + a * c;
+        rawSolveDistractors = [
+          { ...formatOptionValue(v, orderWrongNum, a), misconception: "orderWrong" },
+          { ...formatOptionValue(v, wrongConstRhs, a), misconception: "constSignForgot" },
+          { ...formatOptionValue(v, -solVal, 1), misconception: "coeffSignLost" },
+          { ...formatOptionValue(v, rhsAfterConst * a, 1), misconception: "mulDivReversed" }
+        ];
+      } else if (category === 2) {
+        // 類別二：負係數乘法方程（如 -2a + 4 = 0 或 -4m - 3 = 9）
+        const a = -randInt(2, 8);
+        let xVal = randInt(-7, 7);
+        if (xVal === 0) xVal = 2;
+        const c = randInt(1, 12);
+        const isPlus = Math.random() < 0.5;
+        const b = isPlus ? a * xVal + c : a * xVal - c;
+        const rhsAfterConst = isPlus ? b - c : b + c;
+        solVal = xVal;
+
+        if (isPlus) {
+          equationHTML = `${fmtNum(a)}${v} <span class="moved-term">+ ${c}</span> = ${fmtNum(b)}`;
+          equationPlain = `${fmtNum(a)}${v} + ${c} = ${fmtNum(b)}`;
+          step1PureHTML = `${fmtNum(a)}${v} = ${fmtNum(b)} − ${c}`;
+          step1HTML = `${fmtNum(a)}${v} = ${fmtNum(b)} − ${c} = ${fmtNum(rhsAfterConst)}`;
+        } else {
+          equationHTML = `${fmtNum(a)}${v} <span class="moved-term">− ${c}</span> = ${fmtNum(b)}`;
+          equationPlain = `${fmtNum(a)}${v} − ${c} = ${fmtNum(b)}`;
+          step1PureHTML = `${fmtNum(a)}${v} = ${fmtNum(b)} + ${c}`;
+          step1HTML = `${fmtNum(a)}${v} = ${fmtNum(b)} + ${c} = ${fmtNum(rhsAfterConst)}`;
+        }
+        step2HTML = formatRawStepFraction(v, rhsAfterConst, a);
+        step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+        rawStep1Distractors = [
+          {
+            key: `s1:order`,
+            html: `${v} ${isPlus ? "+" : "−"} ${c} = <span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(b)}</span><span class="den">${fmtNum(a)}</span></span></span>`,
+            misconception: "orderWrong"
+          },
+          {
+            key: `s1:sign`,
+            html: isPlus ? `${fmtNum(a)}${v} = ${fmtNum(b)} + ${c}` : `${fmtNum(a)}${v} = ${fmtNum(b)} − ${c}`,
+            misconception: "constSignForgot"
+          },
+          {
+            key: `s1:dropneg`,
+            html: isPlus ? `${Math.abs(a)}${v} = ${fmtNum(b)} − ${c}` : `${Math.abs(a)}${v} = ${fmtNum(b)} + ${c}`,
+            misconception: "coeffSignLost"
+          }
+        ];
+
+        const wrongConstRhs = isPlus ? b + c : b - c;
+        const orderWrongNum = isPlus ? b - a * c : b + a * c;
+        rawSolveDistractors = [
+          { ...formatOptionValue(v, orderWrongNum, a), misconception: "orderWrong" },
+          { ...formatOptionValue(v, -solVal, 1), misconception: "coeffSignLost" },
+          { ...formatOptionValue(v, wrongConstRhs, a), misconception: "constSignForgot" },
+          { ...formatOptionValue(v, rhsAfterConst * a, 1), misconception: "mulDivReversed" }
+        ];
+      } else if (category === 3) {
+        // 類別三：正係數除法方程（50% 直式分數 k/5 + 1 = 3 ＋ 50% 橫式除號 k ÷ 5 + 1 = 3）
+        const d = randInt(2, 7);
+        let qVal = randInt(-5, 6);
+        if (qVal === 0) qVal = 2;
+        const xVal = d * qVal;
+        const c = randInt(1, 9);
+        const isPlus = Math.random() < 0.5;
+        const b = isPlus ? qVal + c : qVal - c;
+        solVal = xVal;
+
+        const useVerticalFraction = Math.random() < 0.5;
+        const leftTermHTML = useVerticalFraction ? formatQuestionVarFrac(v, d) : `${v} ÷ ${d}`;
+        const leftTermPlain = useVerticalFraction ? `(${v}/${d})` : `${v} ÷ ${d}`;
+
+        if (isPlus) {
+          equationHTML = `${leftTermHTML} <span class="moved-term">+ ${c}</span> = ${fmtNum(b)}`;
+          equationPlain = `${leftTermPlain} + ${c} = ${fmtNum(b)}`;
+          step1PureHTML = `${leftTermHTML} = ${fmtNum(b)} − ${c}`;
+          step1HTML = `${leftTermHTML} = ${fmtNum(b)} − ${c} = ${fmtNum(qVal)}`;
+        } else {
+          equationHTML = `${leftTermHTML} <span class="moved-term">− ${c}</span> = ${fmtNum(b)}`;
+          equationPlain = `${leftTermPlain} − ${c} = ${fmtNum(b)}`;
+          step1PureHTML = `${leftTermHTML} = ${fmtNum(b)} + ${c}`;
+          step1HTML = `${leftTermHTML} = ${fmtNum(b)} + ${c} = ${fmtNum(qVal)}`;
+        }
+        step2HTML = `${v} = ${fmtNum(qVal)} × ${d}`;
+        step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+        rawStep1Distractors = [
+          {
+            key: `s1:order`,
+            html: `${v} ${isPlus ? "+" : "−"} ${c} = ${fmtNum(b)} × ${d}`,
+            misconception: "orderWrong"
+          },
+          {
+            key: `s1:sign`,
+            html: isPlus ? `${leftTermHTML} = ${fmtNum(b)} + ${c}` : `${leftTermHTML} = ${fmtNum(b)} − ${c}`,
+            misconception: "constSignForgot"
+          },
+          {
+            key: `s1:muldiv`,
+            html: isPlus ? `${v} = (${fmtNum(b)} − ${c}) ÷ ${d}` : `${v} = (${fmtNum(b)} + ${c}) ÷ ${d}`,
+            misconception: "mulDivReversed"
+          }
+        ];
+
+        const wrongConstRhs = isPlus ? b + c : b - c;
+        const orderWrongVal = isPlus ? b * d - c : b * d + c;
+        rawSolveDistractors = [
+          { ...formatOptionValue(v, orderWrongVal, 1), misconception: "orderWrong" },
+          { ...formatOptionValue(v, wrongConstRhs * d, 1), misconception: "constSignForgot" },
+          { ...formatOptionValue(v, qVal, d), misconception: "mulDivReversed" },
+          { ...formatOptionValue(v, -solVal, 1), misconception: "coeffSignLost" }
+        ];
+      } else if (category === 4) {
+        // 類別四：負係數除法方程（50% 直式分數負號置於分母內 n/-3 + 2 = 5 ＋ 50% 橫式除號）
+        const d = -randInt(2, 6);
+        let qVal = randInt(-5, 5);
+        if (qVal === 0) qVal = -3;
+        const xVal = d * qVal;
+        const c = randInt(1, 9);
+        const isPlus = Math.random() < 0.5;
+        const b = isPlus ? qVal + c : qVal - c;
+        solVal = xVal;
+
+        const useVerticalFraction = Math.random() < 0.5;
+        const leftTermHTML = useVerticalFraction ? formatQuestionVarFrac(v, d) : `${v} ÷ ${fmtParen(d)}`;
+        const leftTermPlain = useVerticalFraction ? `(${v}/${fmtNum(d)})` : `${v} ÷ ${fmtParen(d)}`;
+
+        if (isPlus) {
+          equationHTML = `${leftTermHTML} <span class="moved-term">+ ${c}</span> = ${fmtNum(b)}`;
+          equationPlain = `${leftTermPlain} + ${c} = ${fmtNum(b)}`;
+          step1PureHTML = `${leftTermHTML} = ${fmtNum(b)} − ${c}`;
+          step1HTML = `${leftTermHTML} = ${fmtNum(b)} − ${c} = ${fmtNum(qVal)}`;
+        } else {
+          equationHTML = `${leftTermHTML} <span class="moved-term">− ${c}</span> = ${fmtNum(b)}`;
+          equationPlain = `${leftTermPlain} − ${c} = ${fmtNum(b)}`;
+          step1PureHTML = `${leftTermHTML} = ${fmtNum(b)} + ${c}`;
+          step1HTML = `${leftTermHTML} = ${fmtNum(b)} + ${c} = ${fmtNum(qVal)}`;
+        }
+        step2HTML = `${v} = ${fmtNum(qVal)} × ${fmtParen(d)}`;
+        step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+        rawStep1Distractors = [
+          {
+            key: `s1:order`,
+            html: `${v} ${isPlus ? "+" : "−"} ${c} = ${fmtNum(b)} × ${fmtParen(d)}`,
+            misconception: "orderWrong"
+          },
+          {
+            key: `s1:sign`,
+            html: isPlus ? `${leftTermHTML} = ${fmtNum(b)} + ${c}` : `${leftTermHTML} = ${fmtNum(b)} − ${c}`,
+            misconception: "constSignForgot"
+          },
+          {
+            key: `s1:dropneg`,
+            html: `${formatQuestionVarFrac(v, Math.abs(d))} = ${fmtNum(b)} ${isPlus ? "−" : "+"} ${c}`,
+            misconception: "coeffSignLost"
+          }
+        ];
+
+        const wrongConstRhs = isPlus ? b + c : b - c;
+        const orderWrongVal = isPlus ? b * d - c : b * d + c;
+        rawSolveDistractors = [
+          { ...formatOptionValue(v, orderWrongVal, 1), misconception: "orderWrong" },
+          { ...formatOptionValue(v, -solVal, 1), misconception: "coeffSignLost" },
+          { ...formatOptionValue(v, wrongConstRhs * d, 1), misconception: "constSignForgot" },
+          { ...formatOptionValue(v, qVal, d), misconception: "mulDivReversed" }
+        ];
+      } else if (category === 5) {
+        // 類別五：常數在前兩步方程（如 8 + 7y = -6 或 10 - 2a = 4，僅高亮常數數字）
+        const variant = randInt(1, 2);
+        if (variant === 1) {
+          const a = randInt(2, 8);
+          let xVal = randInt(-6, 7);
+          if (xVal === 0) xVal = -2;
+          const c = randInt(2, 12);
+          const b = c + a * xVal;
+          const rhsAfterConst = b - c;
+          solVal = xVal;
+
+          equationHTML = `<span class="moved-term">${c}</span> + ${a}${v} = ${fmtNum(b)}`;
+          equationPlain = `${c} + ${a}${v} = ${fmtNum(b)}`;
+          step1PureHTML = `${a}${v} = ${fmtNum(b)} − ${c}`;
+          step1HTML = `${a}${v} = ${fmtNum(b)} − ${c} = ${fmtNum(rhsAfterConst)}`;
+          step2HTML = formatRawStepFraction(v, rhsAfterConst, a);
+          step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+          rawStep1Distractors = [
+            {
+              key: `s1:order`,
+              html: `${c} + ${v} = <span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(b)}</span><span class="den">${a}</span></span></span>`,
+              misconception: "orderWrong"
+            },
+            {
+              key: `s1:sign`,
+              html: `${a}${v} = ${fmtNum(b)} + ${c}`,
+              misconception: "constSignForgot"
+            },
+            {
+              key: `s1:subrev`,
+              html: `${a}${v} = ${c} − ${fmtParen(b)}`,
+              misconception: "constSignForgot"
+            }
+          ];
+
+          rawSolveDistractors = [
+            { ...formatOptionValue(v, b - a * c, a), misconception: "orderWrong" },
+            { ...formatOptionValue(v, b + c, a), misconception: "constSignForgot" },
+            { ...formatOptionValue(v, -solVal, 1), misconception: "coeffSignLost" },
+            { ...formatOptionValue(v, rhsAfterConst * a, 1), misconception: "mulDivReversed" }
+          ];
+        } else {
+          // 常數在前且未知數為負項（如 5 − 3y = 11）：貫徹「只移走外層常數 5，−3y 留在原位」
+          const a = randInt(2, 7);
+          let xVal = randInt(-6, 6);
+          if (xVal === 0 || xVal === 1) xVal = -2;
+          const c = randInt(2, 12);
+          const b = c - a * xVal;
+          const rhsAfterConst = b - c; // 即 -a * xVal
+          solVal = xVal;
+
+          equationHTML = `<span class="moved-term">${c}</span> − ${a}${v} = ${fmtNum(b)}`;
+          equationPlain = `${c} − ${a}${v} = ${fmtNum(b)}`;
+          step1PureHTML = `−${a}${v} = ${fmtNum(b)} − ${c}`;
+          step1HTML = `−${a}${v} = ${fmtNum(b)} − ${c} = ${fmtNum(rhsAfterConst)}`;
+          step2HTML = formatRawStepFraction(v, rhsAfterConst, -a);
+          step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+          rawStep1Distractors = [
+            {
+              key: `s1:suborder`,
+              html: `${a}${v} = ${fmtNum(b)} − ${c}`,
+              misconception: "subOrderWrong"
+            },
+            {
+              key: `s1:sign`,
+              html: `−${a}${v} = ${fmtNum(b)} + ${c}`,
+              misconception: "constSignForgot"
+            },
+            {
+              key: `s1:order`,
+              html: `${c} − ${v} = <span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(b)}</span><span class="den">${a}</span></span></span>`,
+              misconception: "orderWrong"
+            }
+          ];
+
+          rawSolveDistractors = [
+            { ...formatOptionValue(v, -solVal, 1), misconception: "subOrderWrong" },
+            { ...formatOptionValue(v, b + c, -a), misconception: "constSignForgot" },
+            { ...formatOptionValue(v, rhsAfterConst * (-a), 1), misconception: "mulDivReversed" },
+            { ...formatOptionValue(v, b - a * c, -a), misconception: "orderWrong" }
+          ];
+        }
+      } else if (category === 6) {
+        // 類別六：等號在左的兩步方程（如 -6 = 7y + 8 或 3 = k/5 + 1，第一步只移常數到左邊、未知數留原位）
+        const useDiv = Math.random() < 0.45;
+        if (!useDiv) {
+          const a = randInt(2, 8);
+          let xVal = randInt(-6, 7);
+          if (xVal === 0) xVal = -3;
+          const c = randInt(1, 11);
+          const isPlus = Math.random() < 0.5;
+          const b = isPlus ? a * xVal + c : a * xVal - c;
+          const lhsAfterConst = isPlus ? b - c : b + c;
+          solVal = xVal;
+
+          if (isPlus) {
+            equationHTML = `${fmtNum(b)} = ${a}${v} <span class="moved-term">+ ${c}</span>`;
+            equationPlain = `${fmtNum(b)} = ${a}${v} + ${c}`;
+            step1PureHTML = `${fmtNum(b)} − ${c} = ${a}${v}`;
+            step1HTML = `${fmtNum(b)} − ${c} = ${a}${v} ➔ ${fmtNum(lhsAfterConst)} = ${a}${v}`;
+          } else {
+            equationHTML = `${fmtNum(b)} = ${a}${v} <span class="moved-term">− ${c}</span>`;
+            equationPlain = `${fmtNum(b)} = ${a}${v} − ${c}`;
+            step1PureHTML = `${fmtNum(b)} + ${c} = ${a}${v}`;
+            step1HTML = `${fmtNum(b)} + ${c} = ${a}${v} ➔ ${fmtNum(lhsAfterConst)} = ${a}${v}`;
+          }
+          step2HTML = `<span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(lhsAfterConst)}</span><span class="den">${a}</span></span></span><span> = ${v}</span>`;
+          step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+          rawStep1Distractors = [
+            {
+              key: `s1:order`,
+              html: `<span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(b)}</span><span class="den">${a}</span></span></span> = ${v} ${isPlus ? "+" : "−"} ${c}`,
+              misconception: "orderWrong"
+            },
+            {
+              key: `s1:sign`,
+              html: isPlus ? `${fmtNum(b)} + ${c} = ${a}${v}` : `${fmtNum(b)} − ${c} = ${a}${v}`,
+              misconception: "constSignForgot"
+            },
+            {
+              key: `s1:subrev`,
+              html: `${c} − ${fmtParen(b)} = ${a}${v}`,
+              misconception: "constSignForgot"
+            }
+          ];
+
+          const wrongConstLhs = isPlus ? b + c : b - c;
+          const orderWrongNum = isPlus ? b - a * c : b + a * c;
+          rawSolveDistractors = [
+            { ...formatOptionValue(v, orderWrongNum, a), misconception: "orderWrong" },
+            { ...formatOptionValue(v, wrongConstLhs, a), misconception: "constSignForgot" },
+            { ...formatOptionValue(v, -solVal, 1), misconception: "coeffSignLost" },
+            { ...formatOptionValue(v, lhsAfterConst * a, 1), misconception: "mulDivReversed" }
+          ];
+        } else {
+          const d = randInt(2, 6);
+          let qVal = randInt(-4, 6);
+          if (qVal === 0) qVal = 2;
+          const xVal = d * qVal;
+          const c = randInt(1, 8);
+          const isPlus = Math.random() < 0.5;
+          const b = isPlus ? qVal + c : qVal - c;
+          solVal = xVal;
+
+          const rightFracHTML = formatQuestionVarFrac(v, d);
+          const rightFracPlain = `(${v}/${d})`;
+
+          if (isPlus) {
+            equationHTML = `${fmtNum(b)} = ${rightFracHTML} <span class="moved-term">+ ${c}</span>`;
+            equationPlain = `${fmtNum(b)} = ${rightFracPlain} + ${c}`;
+            step1PureHTML = `${fmtNum(b)} − ${c} = ${rightFracHTML}`;
+            step1HTML = `${fmtNum(b)} − ${c} = ${rightFracPlain} ➔ ${fmtNum(qVal)} = ${rightFracPlain}`;
+          } else {
+            equationHTML = `${fmtNum(b)} = ${rightFracHTML} <span class="moved-term">− ${c}</span>`;
+            equationPlain = `${fmtNum(b)} = ${rightFracPlain} − ${c}`;
+            step1PureHTML = `${fmtNum(b)} + ${c} = ${rightFracHTML}`;
+            step1HTML = `${fmtNum(b)} + ${c} = ${rightFracPlain} ➔ ${fmtNum(qVal)} = ${rightFracPlain}`;
+          }
+          step2HTML = `${fmtNum(qVal)} × ${d} = ${v}`;
+          step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+          rawStep1Distractors = [
+            {
+              key: `s1:order`,
+              html: `${fmtNum(b)} × ${d} = ${v} ${isPlus ? "+" : "−"} ${c}`,
+              misconception: "orderWrong"
+            },
+            {
+              key: `s1:sign`,
+              html: isPlus ? `${fmtNum(b)} + ${c} = ${rightFracHTML}` : `${fmtNum(b)} − ${c} = ${rightFracHTML}`,
+              misconception: "constSignForgot"
+            },
+            {
+              key: `s1:muldiv`,
+              html: `<span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(b)}</span><span class="den">${d}</span></span></span> = ${v} ${isPlus ? "+" : "−"} ${c}`,
+              misconception: "mulDivReversed"
+            }
+          ];
+
+          const wrongConstLhs = isPlus ? b + c : b - c;
+          const orderWrongVal = isPlus ? b * d - c : b * d + c;
+          rawSolveDistractors = [
+            { ...formatOptionValue(v, orderWrongVal, 1), misconception: "orderWrong" },
+            { ...formatOptionValue(v, wrongConstLhs * d, 1), misconception: "constSignForgot" },
+            { ...formatOptionValue(v, qVal, d), misconception: "mulDivReversed" },
+            { ...formatOptionValue(v, -solVal, 1), misconception: "coeffSignLost" }
+          ];
+        }
+      } else {
+        // 類別七：整體分子型（高階防混淆，如 (x + 2)/3 = 4，分母在最外層，必須先乘以分母！）
+        hintType = "outerDen";
+        const d = randInt(2, 6);
+        const c = randInt(1, 9);
+        const isPlus = Math.random() < 0.5;
+        let b = randInt(-4, 6);
+        if (b === 0) b = 3;
+        const xVal = isPlus ? b * d - c : b * d + c;
+        solVal = xVal;
+
+        const numExprHTML = isPlus ? `${v} + ${c}` : `${v} − ${c}`;
+        const numExprPlain = isPlus ? `${v} + ${c}` : `${v} − ${c}`;
+        const prodVal = b * d;
+
+        equationHTML = `${formatWholeNumeratorFrac(numExprHTML, d)} = ${fmtNum(b)}`;
+        equationPlain = `(${numExprPlain})/${d} = ${fmtNum(b)}`;
+        step1PureHTML = `${numExprHTML} = ${fmtNum(b)} × ${d}`;
+        step1HTML = `${numExprPlain} = ${fmtNum(b)} × ${d} = ${fmtNum(prodVal)}`;
+        step2HTML = isPlus ? `${v} = ${fmtNum(prodVal)} − ${c}` : `${v} = ${fmtNum(prodVal)} + ${c}`;
+        step3HTML = `${v} = ${fmtNum(solVal)}`;
+
+        // 階段一干擾項：誤以為要先移分子裡面的常數 c
+        rawStep1Distractors = [
+          {
+            key: `s1:wholetrap`,
+            html: `${formatQuestionVarFrac(v, d)} = ${fmtNum(b)} ${isPlus ? "−" : "+"} ${c}`,
+            misconception: "wholeNumTrap"
+          },
+          {
+            key: `s1:muldiv`,
+            html: `${numExprHTML} = <span class="fraction-wrap"><span class="fraction"><span class="num">${fmtNum(b)}</span><span class="den">${d}</span></span></span>`,
+            misconception: "mulDivReversed"
+          },
+          {
+            key: `s1:sign`,
+            html: `${numExprHTML} = ${fmtNum(b)} × (−${d})`,
+            misconception: "coeffSignLost"
+          }
+        ];
+
+        // 階段二干擾項：先移常數再乘分母（誤把整式分子當成獨立分數項）
+        const trapVal = isPlus ? (b - c) * d : (b + c) * d;
+        const wrongConstVal = isPlus ? prodVal + c : prodVal - c;
+        rawSolveDistractors = [
+          { ...formatOptionValue(v, trapVal, 1), misconception: "wholeNumTrap" },
+          { ...formatOptionValue(v, wrongConstVal, 1), misconception: "constSignForgot" },
+          { ...formatOptionValue(v, -solVal, 1), misconception: "coeffSignLost" },
+          { ...formatOptionValue(v, solVal + d, 1), misconception: "wholeNumTrap" }
+        ];
+      }
+
+      if (stage === "step1") {
+        const correctOpt = {
+          key: "s1:correct",
+          html: step1PureHTML,
+          isCorrect: true,
+          misconception: null
+        };
+        const seenKeys = new Set([correctOpt.key]);
+        const finalDistractors = [];
+        for (const d of rawStep1Distractors) {
+          if (!seenKeys.has(d.key)) {
+            seenKeys.add(d.key);
+            finalDistractors.push({ ...d, isCorrect: false });
+          }
+          if (finalDistractors.length === 3) break;
+        }
+        return {
+          category,
+          stage,
+          hintType,
+          equationHTML,
+          equationPlain,
+          step1HTML,
+          step2HTML,
+          step3HTML,
+          options: shuffleArray([correctOpt, ...finalDistractors])
+        };
+      }
+
+      const correctOpt = {
+        ...formatOptionValue(v, solVal, 1),
+        isCorrect: true,
+        misconception: null
+      };
+
+      // 過濾出 3 個與正確答案及彼此均不重複的干擾項
+      const seenKeys = new Set([correctOpt.key]);
+      const finalDistractors = [];
+      for (const d of rawSolveDistractors) {
+        if (!seenKeys.has(d.key)) {
+          seenKeys.add(d.key);
+          finalDistractors.push({ ...d, isCorrect: false });
+        }
+        if (finalDistractors.length === 3) break;
+      }
+
+      let fallbackDelta = 1;
+      while (finalDistractors.length < 3) {
+        const candidate = formatOptionValue(v, solVal + fallbackDelta, 1);
+        fallbackDelta = fallbackDelta > 0 ? -fallbackDelta : -fallbackDelta + 1;
+        if (!seenKeys.has(candidate.key)) {
+          seenKeys.add(candidate.key);
+          finalDistractors.push({
+            ...candidate,
+            isCorrect: false,
+            misconception: "constSignForgot"
+          });
+        }
+      }
+
+      return {
+        category,
+        stage,
+        hintType,
+        equationHTML,
+        equationPlain,
+        step1HTML,
+        step2HTML,
+        step3HTML,
+        options: shuffleArray([correctOpt, ...finalDistractors])
+      };
+    }
+
+    function generateTenQuestions(weakCategories = [], stage = "solve") {
+      // 涵蓋全部 7 大類別（前 7 題保證涵蓋 1~7 類各一題，後 3 題從弱點或全類別抽取）
+      const catPlan = [1, 2, 3, 4, 5, 6, 7];
+      const pool =
+        weakCategories.length > 0
+          ? [...weakCategories, ...weakCategories, 1, 2, 3, 4, 5, 6, 7]
+          : [1, 2, 3, 4, 5, 6, 7];
+
+      while (catPlan.length < 10) {
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        catPlan.push(picked);
+      }
+
+      const shuffledPlan = shuffleArray(catPlan);
+      const usedEquations = new Set();
+
+      return shuffledPlan.map((cat) => {
+        let q = buildQuestionByCategory(cat, stage);
+        let guard = 0;
+        while (usedEquations.has(q.equationPlain) && guard < 12) {
+          q = buildQuestionByCategory(cat, stage);
+          guard++;
+        }
+        usedEquations.add(q.equationPlain);
+        return q;
+      });
+    }
+
+    // ----------------------------------------------------------------------------
+    // 3. 應用程式狀態與 SafeStorage 安全容錯管理（相容 Google Sites 沙盒與 iPad 無痕模式）
+    // ----------------------------------------------------------------------------
+    const SafeStorage = (() => {
+      const memoryFallback = {};
+      return {
+        get(key, defaultVal = null) {
+          try {
+            const val = window.localStorage.getItem(key);
+            return val !== null ? val : (key in memoryFallback ? memoryFallback[key] : defaultVal);
+          } catch (e) {
+            return key in memoryFallback ? memoryFallback[key] : defaultVal;
+          }
+        },
+        set(key, val) {
+          memoryFallback[key] = String(val);
+          try {
+            window.localStorage.setItem(key, String(val));
+          } catch (e) {
+            // 在嚴格沙盒 iframe 或 Safari 無痕模式下自動退回記憶體暫存，不中斷遊戲
+          }
+        }
+      };
+    })();
+
+    const STORAGE_KEYS = {
+      LANG: "eq_twostep_lang",
+      MUTE: "eq_twostep_mute",
+      BEST_TIMED: "eq_twostep_best_timed",
+      BEST_UNTIMED: "eq_twostep_best_untimed"
+    };
+
+    const state = {
+      lang: SafeStorage.get(STORAGE_KEYS.LANG, "zh"),
+      isMuted: SafeStorage.get(STORAGE_KEYS.MUTE, "false") === "true",
+      stage: "solve", // "step1" (階段一：抓準移項順序) | "solve" (階段二：完整兩步求解)
+      mode: "timed",  // "timed" | "untimed"
+      bestTimed: parseInt(SafeStorage.get(STORAGE_KEYS.BEST_TIMED, "0"), 10) || 0,
+      bestUntimed: parseInt(SafeStorage.get(STORAGE_KEYS.BEST_UNTIMED, "0"), 10) || 0,
+
+      // 單局遊戲狀態
+      questions: [],
+      historyRecords: [],
+      weakCategories: [],
+      isWeaknessDrill: false,
+      currentIndex: 0,
+      score: 100,
+      streak: 0,
+      correctCount: 0,
+      speedBonusCount: 0,
+      totalElapsedMs: 0,
+      questionStartTime: 0,
+      questionRenderTimestamp: 0, // 首 0.9 秒防盲猜誤觸時間戳
+      selectedOptionIndex: null,  // 當前預選的選項索引 (0~3)
+      timerInterval: null,
+      autoNextTimeout: null,
+      antiMashTimeout: null,
+      isAnswered: false
+    };
+
+    // ----------------------------------------------------------------------------
+    // 5. 強制瀏覽器重新計算比例 (Viewport & Layout Reflow for Google Sites iframe / iPad)
+    // ----------------------------------------------------------------------------
+    function forceViewportReflow() {
+      const wrapper = document.getElementById("app-wrapper");
+      if (wrapper) {
+        wrapper.style.minHeight = window.innerHeight + "px";
+      }
+      void document.body.offsetHeight;
+      if (wrapper && CSS.supports("min-height", "100dvh")) {
+        wrapper.style.minHeight = "100dvh";
+      }
+      window.scrollTo(0, 0);
+      window.dispatchEvent(new Event("resize"));
+    }
+
+    window.addEventListener("resize", () => {
+      const wrapper = document.getElementById("app-wrapper");
+      if (wrapper && !CSS.supports("min-height", "100dvh")) {
+        wrapper.style.minHeight = window.innerHeight + "px";
+      }
+    });
+
+    // ----------------------------------------------------------------------------
+    // 6. UI 更新與雙語切換渲染
+    // ----------------------------------------------------------------------------
+    function updateLanguageAndUI() {
+      const dict = I18N[state.lang];
+      document.documentElement.lang = state.lang === "zh" ? "zh-Hant" : "en";
+
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (typeof dict[key] === "string") {
+          el.textContent = dict[key];
+        }
+      });
+
+      document.getElementById("mute-icon").textContent = state.isMuted ? "🔇" : "🔊";
+      document.getElementById("mute-text").textContent = state.isMuted ? dict.soundOff : dict.soundOn;
+      document.getElementById("lang-text").textContent = dict.langBtnLabel;
+
+      document.getElementById("best-timed-val").textContent = `${state.bestTimed} ${dict.scoreUnit}`;
+      document.getElementById("best-untimed-val").textContent = `${state.bestUntimed} ${dict.scoreUnit}`;
+
+      // 分階選擇器狀態
+      const step1Btn = document.getElementById("stage-step1-btn");
+      const solveBtn = document.getElementById("stage-solve-btn");
+      const isStep1 = state.stage === "step1";
+      step1Btn.classList.toggle("active", isStep1);
+      step1Btn.setAttribute("aria-selected", isStep1 ? "true" : "false");
+      solveBtn.classList.toggle("active", !isStep1);
+      solveBtn.setAttribute("aria-selected", !isStep1 ? "true" : "false");
+
+      const timedBtn = document.getElementById("mode-timed-btn");
+      const untimedBtn = document.getElementById("mode-untimed-btn");
+      const isTimed = state.mode === "timed";
+
+      timedBtn.classList.toggle("active", isTimed);
+      timedBtn.setAttribute("aria-selected", isTimed ? "true" : "false");
+      untimedBtn.classList.toggle("active", !isTimed);
+      untimedBtn.setAttribute("aria-selected", !isTimed ? "true" : "false");
+
+      document.getElementById("briefing-heading").textContent = isTimed
+        ? dict.briefingTimedTitle
+        : dict.briefingUntimedTitle;
+
+      const items = isTimed ? dict.briefingTimedItems : dict.briefingUntimedItems;
+      document.getElementById("briefing-content").innerHTML = items
+        .map(
+          (item) => `
+          <div class="briefing-item">
+            <span>• ${item.label}:</span>
+            <span class="briefing-pill">${item.val}</span>
+          </div>
+        `
+        )
+        .join("");
+
+      if (document.getElementById("quiz-screen").classList.contains("active") && state.questions.length > 0) {
+        const currQ = state.questions[state.currentIndex];
+        document.getElementById("question-category").textContent = dict.categories[currQ.category];
+        document.getElementById("question-prompt").textContent =
+          state.stage === "step1" ? dict.questionPromptStep1 : dict.questionPromptSolve;
+        document.getElementById("hud-progress").textContent = dict.progressText(state.currentIndex + 1, 10);
+        document.getElementById("hud-mode-tag").textContent = isTimed ? dict.modeTimedShort : dict.modeUntimedShort;
+        if (state.streak >= 3) {
+          document.getElementById("hud-streak-text").textContent = dict.streakText(state.streak);
+        }
+        if (!isTimed) {
+          document.getElementById("speed-zone-label").textContent = dict.untimedHint;
+        }
+        const hintBanner = document.getElementById("hint-banner");
+        if (!hintBanner.classList.contains("hidden")) {
+          hintBanner.textContent = currQ.hintType === "outerDen" ? dict.hintOuterDen : dict.hintOuterConst;
+        }
+      }
+
+      if (document.getElementById("result-screen").classList.contains("active") && state.historyRecords.length > 0) {
+        renderResultDetails();
+      }
+    }
+
+    function switchScreen(screenId) {
+      document.querySelectorAll(".screen").forEach((sec) => sec.classList.remove("active"));
+      document.getElementById(screenId).classList.add("active");
+
+      const homeNavBtn = document.getElementById("btn-home-nav");
+      if (screenId === "quiz-screen") {
+        homeNavBtn.classList.remove("hidden");
+      } else {
+        homeNavBtn.classList.add("hidden");
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. 遊戲流程控制 (Start, Render Question, Timer, Answer Check, Result)
+    // ----------------------------------------------------------------------------
+    function startNewGame(weaknessList = []) {
+      SoundEngine.unlock();
+      SoundEngine.click(state.isMuted);
+      forceViewportReflow();
+
+      clearInterval(state.timerInterval);
+      clearTimeout(state.autoNextTimeout);
+      clearTimeout(state.antiMashTimeout);
+
+      state.isWeaknessDrill = Array.isArray(weaknessList) && weaknessList.length > 0;
+      state.questions = generateTenQuestions(state.isWeaknessDrill ? weaknessList : [], state.stage);
+      state.historyRecords = [];
+      state.currentIndex = 0;
+      state.score = 100;
+      state.streak = 0;
+      state.correctCount = 0;
+      state.speedBonusCount = 0;
+      state.totalElapsedMs = 0;
+      state.isAnswered = false;
+
+      switchScreen("quiz-screen");
+      renderCurrentQuestion();
+    }
+
+    function updateStreakBadge() {
+      const streakPill = document.getElementById("hud-streak-pill");
+      const streakText = document.getElementById("hud-streak-text");
+      if (state.streak >= 3) {
+        streakText.textContent = I18N[state.lang].streakText(state.streak);
+        streakPill.classList.remove("hidden");
+      } else {
+        streakPill.classList.add("hidden");
+      }
+    }
+
+    function renderCurrentQuestion() {
+      clearInterval(state.timerInterval);
+      clearTimeout(state.autoNextTimeout);
+      clearTimeout(state.antiMashTimeout);
+      state.isAnswered = false;
+      state.selectedOptionIndex = null;
+
+      const dict = I18N[state.lang];
+      const q = state.questions[state.currentIndex];
+      const isTimed = state.mode === "timed";
+
+      document.querySelectorAll(".floating-bonus").forEach((el) => el.remove());
+
+      // 更新頂部 HUD
+      document.getElementById("hud-progress").textContent = dict.progressText(state.currentIndex + 1, 10);
+      document.getElementById("hud-score").textContent = state.score;
+      document.getElementById("hud-mode-tag").textContent = isTimed ? dict.modeTimedShort : dict.modeUntimedShort;
+      updateStreakBadge();
+
+      // 重置確認作答鍵狀態
+      const confirmRow = document.getElementById("confirm-action-row");
+      const confirmBtn = document.getElementById("btn-confirm-answer");
+      confirmRow.classList.remove("hidden");
+      confirmBtn.disabled = true;
+
+      // 更新題目卡片與提示按鈕重置
+      const qCard = document.getElementById("question-card");
+      qCard.classList.remove("reveal-transposition", "hint-active");
+      document.getElementById("question-category").textContent = dict.categories[q.category];
+      document.getElementById("weakness-mode-badge").classList.toggle("hidden", !state.isWeaknessDrill);
+      document.getElementById("question-prompt").textContent =
+        state.stage === "step1" ? dict.questionPromptStep1 : dict.questionPromptSolve;
+      document.getElementById("equation-display").innerHTML = q.equationHTML;
+
+      const hintBtn = document.getElementById("btn-hint-step");
+      hintBtn.classList.remove("used");
+      hintBtn.disabled = false;
+      const hintBanner = document.getElementById("hint-banner");
+      hintBanner.classList.add("hidden");
+      hintBanner.textContent = "";
+
+      // 隱藏並清空診斷列與「明白，下一題」按鈕（防止未作答前提前顯示）
+      const feedbackBar = document.getElementById("feedback-bar");
+      feedbackBar.className = "feedback-bar";
+      document.getElementById("feedback-text").textContent = "";
+      document.getElementById("btn-next-question").classList.add("hidden");
+      const twoStepBox = document.getElementById("two-step-box");
+      twoStepBox.innerHTML = "";
+      twoStepBox.classList.add("hidden");
+
+      // 渲染 4 個單選題選項 (A, B, C, D)
+      const letters = ["A", "B", "C", "D"];
+      const optionsGrid = document.getElementById("options-grid");
+      optionsGrid.innerHTML = "";
+
+      // 首 0.9 秒防盲猜誤觸鎖定（視覺微淡入提示）
+      optionsGrid.classList.add("anti-mash-lock");
+      state.antiMashTimeout = setTimeout(() => {
+        optionsGrid.classList.remove("anti-mash-lock");
+      }, 900);
+
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.dataset.index = idx;
+        const badgeText = opt.isCorrect ? dict.correctBadge : dict.wrongBadge;
+        btn.innerHTML = `
+          <span class="option-letter">${letters[idx]}</span>
+          <span class="status-badge">${badgeText}</span>
+          <span class="option-content">${opt.html}</span>
+        `;
+        btn.addEventListener("click", () => handlePreselectOption(idx));
+        optionsGrid.appendChild(btn);
+      });
+
+      const now = performance.now();
+      state.questionRenderTimestamp = now;
+      state.questionStartTime = now;
+
+      const timerPill = document.getElementById("hud-timer-pill");
+      const timerTrack = document.getElementById("timer-track");
+      const timerFill = document.getElementById("timer-fill");
+      const speedLabel = document.getElementById("speed-zone-label");
+
+      if (isTimed) {
+        timerTrack.style.display = "block";
+        timerPill.className = "hud-pill timer-pill";
+        speedLabel.className = "speed-badge-active";
+        speedLabel.textContent = dict.speedActive;
+        document.getElementById("hud-timer-icon").textContent = "⏱️";
+        document.getElementById("hud-timer-text").textContent = "30.0s";
+        timerFill.style.width = "100%";
+        timerFill.style.backgroundColor = "var(--success)";
+
+        state.timerInterval = setInterval(() => {
+          if (state.isAnswered) return;
+          const elapsedSec = (performance.now() - state.questionStartTime) / 1000;
+          const remaining = Math.max(0, 30 - elapsedSec);
+
+          document.getElementById("hud-timer-text").textContent = `${remaining.toFixed(1)}s`;
+          timerFill.style.width = `${(remaining / 30) * 100}%`;
+
+          if (elapsedSec <= 10) {
+            timerPill.className = "hud-pill timer-pill";
+            timerFill.style.backgroundColor = "var(--success)";
+            speedLabel.className = "speed-badge-active";
+            speedLabel.textContent = I18N[state.lang].speedActive;
+          } else if (remaining > 5) {
+            timerPill.className = "hud-pill timer-pill mid";
+            timerFill.style.backgroundColor = "var(--primary)";
+            speedLabel.className = "";
+            speedLabel.textContent = I18N[state.lang].speedExpired;
+          } else {
+            timerPill.className = "hud-pill timer-pill urgent";
+            timerFill.style.backgroundColor = "var(--danger)";
+            speedLabel.className = "";
+            speedLabel.textContent = I18N[state.lang].speedExpired;
+          }
+
+          if (remaining <= 0) {
+            handleTimeout();
+          }
+        }, 80);
+      } else {
+        timerTrack.style.display = "none";
+        timerPill.className = "hud-pill timer-pill mid";
+        speedLabel.className = "";
+        speedLabel.textContent = dict.untimedHint;
+        document.getElementById("hud-timer-icon").textContent = "🧘";
+        document.getElementById("hud-timer-text").textContent = "0.0s";
+
+        state.timerInterval = setInterval(() => {
+          if (state.isAnswered) return;
+          const elapsedSec = (performance.now() - state.questionStartTime) / 1000;
+          document.getElementById("hud-timer-text").textContent = `${elapsedSec.toFixed(1)}s`;
+        }, 100);
+      }
+    }
+
+    function renderTwoStepDerivation(q, dict) {
+      const box = document.getElementById("two-step-box");
+      box.innerHTML = `
+        <span>${dict.step1Label}</span>
+        <span class="two-step-math">${q.step1HTML}</span>
+        <span>➔</span>
+        <span>${dict.step2Label}</span>
+        <span class="two-step-math">${q.step2HTML}</span>
+        <span>➔</span>
+        <span>${dict.step3Label}</span>
+        <span class="two-step-math">${q.step3HTML}</span>
+      `;
+      box.classList.remove("hidden");
+    }
+
+    /**
+     * 預選選項（點擊選項 A/B/C/D 或按 1-4 / A-D）：
+     * 僅高亮標記選取狀態並啟用「確認作答」按鈕，允許學生在確認前自由改選
+     */
+    function handlePreselectOption(selectedIndex) {
+      if (state.isAnswered) return;
+
+      // 首 0.9 秒防盲猜誤觸鎖定
+      if (performance.now() - state.questionRenderTimestamp < 900) {
+        return;
+      }
+
+      SoundEngine.click(state.isMuted);
+      state.selectedOptionIndex = selectedIndex;
+
+      const buttons = document.querySelectorAll("#options-grid .option-btn");
+      buttons.forEach((btn, idx) => {
+        btn.classList.toggle("selected", idx === selectedIndex);
+      });
+
+      const confirmBtn = document.getElementById("btn-confirm-answer");
+      confirmBtn.disabled = false;
+    }
+
+    /**
+     * 確認作答（點擊「確認作答」鍵或按 Enter / Space）：
+     * 停止計時、判定對錯與速度加成、並揭曉移項與診斷提示
+     */
+    function handleConfirmAnswer() {
+      if (state.isAnswered || state.selectedOptionIndex === null) return;
+
+      const selectedIndex = state.selectedOptionIndex;
+      state.isAnswered = true;
+      clearInterval(state.timerInterval);
+      clearTimeout(state.antiMashTimeout);
+      document.getElementById("options-grid").classList.remove("anti-mash-lock");
+      document.getElementById("confirm-action-row").classList.add("hidden");
+
+      const elapsedMs = performance.now() - state.questionStartTime;
+      const elapsedSec = elapsedMs / 1000;
+      state.totalElapsedMs += elapsedMs;
+
+      const dict = I18N[state.lang];
+      const q = state.questions[state.currentIndex];
+      const chosenOpt = q.options[selectedIndex];
+      const correctOpt = q.options.find((o) => o.isCorrect);
+      const isCorrect = Boolean(chosenOpt && chosenOpt.isCorrect);
+
+      // 揭曉題目中的移項視覺高亮並關閉提示按鈕
+      const qCard = document.getElementById("question-card");
+      qCard.classList.remove("hint-active");
+      qCard.classList.add("reveal-transposition");
+      document.getElementById("btn-hint-step").disabled = true;
+
+      const buttons = document.querySelectorAll("#options-grid .option-btn");
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove("selected");
+        if (q.options[idx].isCorrect) {
+          btn.classList.add("correct");
+        } else if (idx === selectedIndex && !isCorrect) {
+          btn.classList.add("wrong");
+        }
+      });
+
+      // 寫入本題作答紀錄（含完整三步推導 HTML）
+      state.historyRecords.push({
+        index: state.currentIndex + 1,
+        category: q.category,
+        equationPlain: q.equationPlain,
+        step1HTML: q.step1HTML,
+        step2HTML: q.step2HTML,
+        step3HTML: q.step3HTML,
+        userHTML: chosenOpt.html,
+        correctHTML: correctOpt.html,
+        isCorrect,
+        isTimeout: false
+      });
+
+      const feedbackBar = document.getElementById("feedback-bar");
+      const feedbackText = document.getElementById("feedback-text");
+      const twoStepBox = document.getElementById("two-step-box");
+      const nextBtn = document.getElementById("btn-next-question");
+
+      let gotSpeedBonus = false;
+      if (isCorrect) {
+        state.correctCount += 1;
+        state.streak += 1;
+        state.score += 50;
+
+        if (state.mode === "timed" && elapsedSec <= 10.0) {
+          gotSpeedBonus = true;
+          state.speedBonusCount += 1;
+          state.score += 20;
+          showFloatingSpeedBonus();
+        }
+        SoundEngine.correct(state.isMuted, gotSpeedBonus);
+        updateStreakBadge();
+        document.getElementById("hud-score").textContent = state.score;
+
+        // 答對：顯示正面回饋並於 1.0 秒後自動進入下一題
+        feedbackBar.className = "feedback-bar show is-correct";
+        feedbackText.innerHTML = `${dict.correctPrefix} <span class="two-step-math" style="color:#065f46;">${q.step1HTML} ➔ ${q.step2HTML} ➔ ${q.step3HTML}</span>`;
+        twoStepBox.classList.add("hidden");
+        nextBtn.classList.add("hidden");
+
+        state.autoNextTimeout = setTimeout(advanceToNextStep, 1000);
+      } else {
+        // 答錯：暫停計時、顯示迷思診斷與「完整三步推導」，等待學生點擊確認
+        state.streak = 0;
+        updateStreakBadge();
+        SoundEngine.wrong(state.isMuted);
+
+        const specificTip =
+          dict.misconceptionTips[chosenOpt.misconception] || dict.misconceptionTips.general[q.category];
+
+        feedbackBar.className = "feedback-bar show is-wrong";
+        feedbackText.textContent = `${dict.wrongPrefix} ${specificTip}`;
+        renderTwoStepDerivation(q, dict);
+
+        nextBtn.classList.remove("hidden");
+        nextBtn.textContent = state.currentIndex === 9 ? dict.ackFinishBtn : dict.ackNextBtn;
+      }
+    }
+
+    function handleTimeout() {
+      if (state.isAnswered) return;
+      state.isAnswered = true;
+      clearInterval(state.timerInterval);
+      clearTimeout(state.antiMashTimeout);
+      document.getElementById("options-grid").classList.remove("anti-mash-lock");
+      document.getElementById("confirm-action-row").classList.add("hidden");
+
+      state.totalElapsedMs += 30000;
+      state.streak = 0;
+      updateStreakBadge();
+      SoundEngine.wrong(state.isMuted);
+
+      const dict = I18N[state.lang];
+      const q = state.questions[state.currentIndex];
+      const correctOpt = q.options.find((o) => o.isCorrect);
+
+      const qCard = document.getElementById("question-card");
+      qCard.classList.remove("hint-active");
+      qCard.classList.add("reveal-transposition");
+      document.getElementById("btn-hint-step").disabled = true;
+
+      const buttons = document.querySelectorAll("#options-grid .option-btn");
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove("selected");
+        if (q.options[idx].isCorrect) {
+          btn.classList.add("correct");
+        }
+      });
+
+      state.historyRecords.push({
+        index: state.currentIndex + 1,
+        category: q.category,
+        equationPlain: q.equationPlain,
+        step1HTML: q.step1HTML,
+        step2HTML: q.step2HTML,
+        step3HTML: q.step3HTML,
+        userHTML: null,
+        correctHTML: correctOpt.html,
+        isCorrect: false,
+        isTimeout: true
+      });
+
+      const feedbackBar = document.getElementById("feedback-bar");
+      const feedbackText = document.getElementById("feedback-text");
+      const nextBtn = document.getElementById("btn-next-question");
+
+      feedbackBar.className = "feedback-bar show is-wrong";
+      feedbackText.textContent = `${dict.timeoutMsg} ${dict.misconceptionTips.general[q.category]}`;
+      renderTwoStepDerivation(q, dict);
+
+      nextBtn.classList.remove("hidden");
+      nextBtn.textContent = state.currentIndex === 9 ? dict.ackFinishBtn : dict.ackNextBtn;
+    }
+
+    function showFloatingSpeedBonus() {
+      const card = document.getElementById("question-card");
+      const badge = document.createElement("div");
+      badge.className = "floating-bonus";
+      badge.textContent = I18N[state.lang].speedPopup;
+      card.appendChild(badge);
+    }
+
+    function advanceToNextStep() {
+      clearTimeout(state.autoNextTimeout);
+      if (state.currentIndex < 9) {
+        state.currentIndex += 1;
+        renderCurrentQuestion();
+      } else {
+        showResultScreen();
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 8. 結算畫面渲染、七大能力掌握度與完整三步推導作答回顧
+    // ----------------------------------------------------------------------------
+    function formatMMSS(totalMs) {
+      const totalSeconds = Math.max(0, Math.round(totalMs / 1000));
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function renderResultDetails() {
+      const dict = I18N[state.lang];
+      const basePts = 100;
+      const correctPts = state.correctCount * 50;
+      const speedPts = state.mode === "timed" ? state.speedBonusCount * 20 : 0;
+      const finalTotal = basePts + correctPts + speedPts;
+
+      document.getElementById("res-mode-badge").textContent =
+        state.mode === "timed" ? dict.modeTimed : dict.modeUntimed;
+
+      // 依序填入 5 項結算數據
+      document.getElementById("res-base-val").textContent = `${basePts} ${dict.scoreUnit}`;
+      document.getElementById("res-correct-val").textContent = dict.correctSummary(state.correctCount, correctPts);
+      document.getElementById("res-speed-val").textContent =
+        state.mode === "timed"
+          ? dict.speedSummaryTimed(state.speedBonusCount, speedPts)
+          : dict.speedSummaryUntimed;
+      document.getElementById("res-time-val").textContent = formatMMSS(state.totalElapsedMs);
+      document.getElementById("res-total-val").textContent = `${finalTotal} ${dict.scoreUnit}`;
+
+      // 統計七大類別掌握度
+      const stats = {
+        1: { total: 0, correct: 0 },
+        2: { total: 0, correct: 0 },
+        3: { total: 0, correct: 0 },
+        4: { total: 0, correct: 0 },
+        5: { total: 0, correct: 0 },
+        6: { total: 0, correct: 0 },
+        7: { total: 0, correct: 0 }
+      };
+
+      state.historyRecords.forEach((rec) => {
+        stats[rec.category].total += 1;
+        if (rec.isCorrect) stats[rec.category].correct += 1;
+      });
+
+      const weakCats = [];
+      const masteryGrid = document.getElementById("mastery-grid");
+      masteryGrid.innerHTML = "";
+
+      for (let cat = 1; cat <= 7; cat++) {
+        const s = stats[cat];
+        const hasError = s.total > 0 && s.correct < s.total;
+        if (hasError) weakCats.push(cat);
+
+        const item = document.createElement("div");
+        item.className = `mastery-item ${s.total === 0 ? "" : hasError ? "needs-work" : "all-good"}`;
+        const statusIcon = s.total === 0 ? "—" : hasError ? "⚠️" : "✅";
+        item.innerHTML = `
+          <span>${dict.categoriesShort[cat]}</span>
+          <span class="mastery-score">${statusIcon} ${s.correct}/${s.total}</span>
+        `;
+        masteryGrid.appendChild(item);
+      }
+
+      state.weakCategories = weakCats;
+      document.getElementById("mastery-summary-hint").textContent =
+        weakCats.length === 0 ? dict.masteryAllPerfect : dict.masteryNeedWork;
+
+      const weakBtn = document.getElementById("btn-practice-weakness");
+      weakBtn.classList.toggle("hidden", weakCats.length === 0);
+
+      // 渲染可折疊 10 題作答紀錄（含完整三步推導：原方程 -> 加減移項 -> 乘除移項直式分數 -> 最終解）
+      const reviewList = document.getElementById("review-list");
+      reviewList.innerHTML = state.historyRecords
+        .map((rec) => {
+          const userPart = rec.isTimeout
+            ? `<span style="color:var(--danger);font-family:sans-serif;font-size:0.78rem;">${dict.timeoutAnsLabel}</span>`
+            : rec.userHTML;
+          return `
+            <div class="review-item ${rec.isCorrect ? "rev-ok" : "rev-bad"}">
+              <div>
+                <div style="font-weight:800;color:var(--text-muted);font-size:0.72rem;">#${rec.index} ${dict.categoriesShort[rec.category]}</div>
+                <div class="review-math">
+                  <span>${rec.equationPlain}</span>
+                  <span>➔</span>
+                  <span style="color:#334155;">${rec.step1HTML}</span>
+                  <span>➔</span>
+                  <span style="color:var(--accent-indigo);display:inline-flex;align-items:center;">${rec.step2HTML}</span>
+                  <span>➔</span>
+                  <span style="color:var(--success);">${rec.step3HTML}</span>
+                </div>
+              </div>
+              <div style="text-align:right;font-size:0.76rem;font-weight:800;flex-shrink:0;">
+                ${
+                  rec.isCorrect
+                    ? `<span style="color:var(--success);">✓</span>`
+                    : `<div style="color:var(--danger);">${dict.yourAnsLabel} <span class="review-math" style="display:inline-flex;font-size:0.85rem;">${userPart}</span></div>`
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function showResultScreen() {
+      clearInterval(state.timerInterval);
+      clearTimeout(state.autoNextTimeout);
+      clearTimeout(state.antiMashTimeout);
+      SoundEngine.finish(state.isMuted);
+
+      const finalTotal =
+        100 + state.correctCount * 50 + (state.mode === "timed" ? state.speedBonusCount * 20 : 0);
+
+      let isNewRecord = false;
+      if (state.mode === "timed") {
+        if (finalTotal > state.bestTimed) {
+          state.bestTimed = finalTotal;
+          SafeStorage.set(STORAGE_KEYS.BEST_TIMED, finalTotal);
+          isNewRecord = true;
+        }
+      } else {
+        if (finalTotal > state.bestUntimed) {
+          state.bestUntimed = finalTotal;
+          SafeStorage.set(STORAGE_KEYS.BEST_UNTIMED, finalTotal);
+          isNewRecord = true;
+        }
+      }
+
+      document.getElementById("new-record-banner").classList.toggle("show", isNewRecord);
+      document.getElementById("review-list").classList.remove("open");
+      document.getElementById("review-arrow").textContent = "▼";
+
+      renderResultDetails();
+      updateLanguageAndUI();
+      switchScreen("result-screen");
+      forceViewportReflow();
+    }
+
+    function returnToHomeCleanly() {
+      clearInterval(state.timerInterval);
+      clearTimeout(state.autoNextTimeout);
+      clearTimeout(state.antiMashTimeout);
+      document.getElementById("quit-modal").classList.remove("show");
+      updateLanguageAndUI();
+      switchScreen("start-screen");
+      forceViewportReflow();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 9. 事件綁定與鍵盤快捷鍵支援 (Touch + Mouse + Keyboard Shortcuts)
+    // ----------------------------------------------------------------------------
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("btn-mute").addEventListener("click", () => {
+        state.isMuted = !state.isMuted;
+        SafeStorage.set(STORAGE_KEYS.MUTE, state.isMuted);
+        if (!state.isMuted) {
+          SoundEngine.unlock();
+          SoundEngine.click(false);
+        }
+        updateLanguageAndUI();
+      });
+
+      document.getElementById("btn-lang").addEventListener("click", () => {
+        state.lang = state.lang === "zh" ? "en" : "zh";
+        SafeStorage.set(STORAGE_KEYS.LANG, state.lang);
+        SoundEngine.click(state.isMuted);
+        updateLanguageAndUI();
+      });
+
+      document.getElementById("mode-timed-btn").addEventListener("click", () => {
+        if (state.mode === "timed") return;
+        state.mode = "timed";
+        SoundEngine.click(state.isMuted);
+        updateLanguageAndUI();
+      });
+
+      document.getElementById("stage-step1-btn").addEventListener("click", () => {
+        if (state.stage === "step1") return;
+        state.stage = "step1";
+        SoundEngine.click(state.isMuted);
+        updateLanguageAndUI();
+      });
+
+      document.getElementById("stage-solve-btn").addEventListener("click", () => {
+        if (state.stage === "solve") return;
+        state.stage = "solve";
+        SoundEngine.click(state.isMuted);
+        updateLanguageAndUI();
+      });
+
+      document.getElementById("btn-hint-step").addEventListener("click", () => {
+        if (state.isAnswered || state.questions.length === 0) return;
+        SoundEngine.click(state.isMuted);
+        const dict = I18N[state.lang];
+        const currQ = state.questions[state.currentIndex];
+        const qCard = document.getElementById("question-card");
+        const hintBtn = document.getElementById("btn-hint-step");
+        const hintBanner = document.getElementById("hint-banner");
+
+        qCard.classList.add("hint-active");
+        hintBtn.classList.add("used");
+        hintBanner.textContent = currQ.hintType === "outerDen" ? dict.hintOuterDen : dict.hintOuterConst;
+        hintBanner.classList.remove("hidden");
+      });
+
+      document.getElementById("mode-untimed-btn").addEventListener("click", () => {
+        if (state.mode === "untimed") return;
+        state.mode = "untimed";
+        SoundEngine.click(state.isMuted);
+        updateLanguageAndUI();
+      });
+
+      document.getElementById("btn-start-game").addEventListener("click", () => startNewGame([]));
+
+      document.getElementById("btn-home-nav").addEventListener("click", () => {
+        SoundEngine.click(state.isMuted);
+        if (state.mode === "timed") {
+          document.getElementById("quit-modal").classList.add("show");
+        } else {
+          returnToHomeCleanly();
+        }
+      });
+
+      document.getElementById("btn-modal-cancel").addEventListener("click", () => {
+        SoundEngine.click(state.isMuted);
+        document.getElementById("quit-modal").classList.remove("show");
+      });
+
+      document.getElementById("btn-modal-confirm").addEventListener("click", () => {
+        SoundEngine.click(state.isMuted);
+        returnToHomeCleanly();
+      });
+
+      document.getElementById("btn-confirm-answer").addEventListener("click", () => {
+        handleConfirmAnswer();
+      });
+
+      document.getElementById("btn-next-question").addEventListener("click", () => {
+        SoundEngine.click(state.isMuted);
+        advanceToNextStep();
+      });
+
+      document.getElementById("btn-play-again").addEventListener("click", () => startNewGame([]));
+
+      document.getElementById("btn-practice-weakness").addEventListener("click", () => {
+        startNewGame(state.weakCategories);
+      });
+
+      document.getElementById("btn-back-home").addEventListener("click", () => {
+        SoundEngine.click(state.isMuted);
+        returnToHomeCleanly();
+      });
+
+      document.getElementById("btn-toggle-review").addEventListener("click", () => {
+        SoundEngine.click(state.isMuted);
+        const list = document.getElementById("review-list");
+        const arrow = document.getElementById("review-arrow");
+        const isOpen = list.classList.toggle("open");
+        arrow.textContent = isOpen ? "▲" : "▼";
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!document.getElementById("quiz-screen").classList.contains("active")) return;
+        if (document.getElementById("quit-modal").classList.contains("show")) return;
+
+        const key = e.key.toUpperCase();
+        if (!state.isAnswered) {
+          const map = { "1": 0, "A": 0, "2": 1, "B": 1, "3": 2, "C": 2, "4": 3, "D": 3 };
+          if (key in map) {
+            e.preventDefault();
+            handlePreselectOption(map[key]);
+          } else if ((e.key === "Enter" || e.key === " ") && state.selectedOptionIndex !== null) {
+            e.preventDefault();
+            handleConfirmAnswer();
+          }
+        } else {
+          const nextBtn = document.getElementById("btn-next-question");
+          if (!nextBtn.classList.contains("hidden") && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            SoundEngine.click(state.isMuted);
+            advanceToNextStep();
+          }
+        }
+      });
+
+      updateLanguageAndUI();
+      forceViewportReflow();
+    });
+  </script>
+</body>
+</html>
